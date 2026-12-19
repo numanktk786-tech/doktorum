@@ -66,7 +66,8 @@ npm run build
 | `DATABASE_URL` | PostgreSQL connection string. |
 | `AUTH_SECRET` | Long random string for hashing login codes and sessions: `openssl rand -hex 32`. |
 | `ADMIN_PHONES` | Comma-separated numbers that become Admin when they log in. Admins can then give other staff roles in Settings. |
-| `SMS_PROVIDER` | `console` (log codes) or `http` (send through a gateway). |
+| `SMS_PROVIDER` | `console` (log codes), `twilio`, or `http` (a generic gateway). |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Twilio keys, from the Twilio Console. `TWILIO_FROM` is your Twilio number, an approved sender ID, or a Messaging Service SID (`MG…`). |
 | `SMS_API_URL`, `SMS_API_KEY`, `SMS_SENDER_ID` | Gateway settings for `http`. |
 | `OTP_DEV_ECHO` | Development only. Shows the code on screen. |
 | `PAYMENT_WEBHOOK_SECRET` | Secret for signed payment confirmations. The endpoint refuses all requests while it is unset or `change-me`. |
@@ -115,7 +116,9 @@ To add another hospital, copy `prisma/partners/saeed.ts`, change the data, and a
 
 ## Connecting real services
 
-**SMS:** `lib/sms.ts` posts `{ to, from, text }` with a Bearer key. Adjust `sendHttp()` to match the contracted provider's API.
+**SMS with Twilio:** set `SMS_PROVIDER="twilio"` and the three `TWILIO_` variables in Vercel, redeploy, then use **Admin → Services and settings → Send me a test SMS**. If sending fails, patients see "We could not send the code", and the exact Twilio error goes to the logs and the admin test button. Twilio needs Pakistan enabled under *Messaging → Settings → Geo permissions*. A trial account only sends to numbers you have verified in Twilio.
+
+**Other SMS gateways:** `SMS_PROVIDER="http"` posts `{ to, from, text }` with a Bearer key. Adjust `sendHttp()` in `lib/sms.ts` to match the provider's API.
 
 **Payments:** cash and bank transfer are confirmed by Finance in **Admin → Payments**, with a receipt or transaction reference. For JazzCash, Easypaisa or a gateway, have its callback (or a small adapter) POST to `/api/payments/confirm`:
 

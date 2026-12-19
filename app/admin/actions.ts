@@ -362,3 +362,15 @@ export async function setupDataAction(what: 'base' | 'saeed'): Promise<Result> {
     return fail(e);
   }
 }
+
+/** Sends a test message to the admin's own number so they can confirm the SMS settings. */
+export async function sendTestSmsAction(): Promise<Result> {
+  try {
+    const actor = await requireRole(['ADMIN']);
+    await sendSms(actor.phone, 'DOKTORUM: test message. Your SMS settings work.');
+    await audit(actor, 'Test SMS sent', 'Setting', null, process.env.SMS_PROVIDER || 'console');
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}

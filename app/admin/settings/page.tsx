@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { saveCatalogItemAction, saveSettingsAction, setRoleAction, toggleServiceAction } from '../actions';
+import { saveCatalogItemAction, saveSettingsAction, sendTestSmsAction, setRoleAction, toggleServiceAction } from '../actions';
 import { ActionButton, ActionForm } from '@/components/client';
 import { bookableKinds, getSettings } from '@/lib/settings';
 import { pageRole } from '../guard';
@@ -23,6 +23,22 @@ export default async function AdminSettings() {
             <ActionButton className="small ghost" run={toggleServiceAction.bind(null, k, !open[k])} confirm={<>{open[k] ? 'Stop new bookings for' : 'Open bookings for'} {l.toLowerCase()}?</>}>{open[k] ? 'Pause' : 'Make bookable'}</ActionButton>
           </div>
         ))}
+      </section>
+      <section>
+        <h2>Text messages</h2>
+        {(() => {
+          const provider = process.env.SMS_PROVIDER || 'console';
+          const twilioReady = !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM);
+          return (
+            <div className="opt between" style={{ cursor: 'default' }}>
+              <span>
+                {provider === 'twilio' ? (twilioReady ? 'Sending through Twilio' : 'Twilio selected, but its keys are missing') : provider === 'http' ? 'Sending through the HTTP gateway' : 'Not sending: codes go to the server log'}
+                <small>{provider === 'console' ? 'Patients cannot receive login codes until SMS_PROVIDER is set to twilio in Vercel.' : 'Login codes and booking updates are sent by text.'}</small>
+              </span>
+              <ActionButton className="small ghost" run={sendTestSmsAction} done="Sent. Check your phone.">Send me a test SMS</ActionButton>
+            </div>
+          );
+        })()}
       </section>
       <section>
         <h2>Fees and policy</h2>

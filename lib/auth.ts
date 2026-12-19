@@ -26,7 +26,12 @@ export async function requestOtp(phone: string): Promise<{ devCode?: string }> {
   if (recent >= OTP_MAX_PER_HOUR) throw new Error('Too many codes requested. Please try again in an hour.');
   const code = String(randomInt(100000, 1000000));
   await db.otpCode.create({ data: { phone, codeHash: hash(`${phone}:${code}`), expiresAt: new Date(Date.now() + OTP_MINUTES * 60_000) } });
-  await sendSms(phone, `Your DOKTORUM code is ${code}. It expires in ${OTP_MINUTES} minutes. Do not share it.`);
+  try {
+    await sendSms(phone, `Your DOKTORUM code is ${code}. It expires in ${OTP_MINUTES} minutes. Do not share it.`);
+  } catch (e) {
+    console.error('Login code SMS failed', e);
+    throw new Error('We could not send the code just now. Check the number and try again in a minute.');
+  }
   return process.env.OTP_DEV_ECHO === 'true' && process.env.NODE_ENV !== 'production' ? { devCode: code } : {};
 }
 
