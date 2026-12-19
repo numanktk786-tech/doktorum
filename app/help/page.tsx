@@ -5,6 +5,7 @@ import { ActionForm } from '@/components/client';
 import { PageHead, StatusBadge } from '@/components/ui';
 import { complaintRef, fmtPhone, waLink } from '@/lib/rules';
 import { getContact } from '@/lib/contact';
+import QRCode from 'qrcode';
 
 export const metadata = { title: 'Help and complaints' };
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,7 @@ const FAQ: [string, string][] = [
 
 export default async function Help() {
   const [user, contact] = await Promise.all([getUser(), getContact()]);
+  const qr = contact.whatsapp ? await QRCode.toDataURL(waLink(contact.whatsapp, 'Assalam o Alaikum, I need help with DOKTORUM.'), { margin: 1, width: 320, color: { dark: '#0f3d3a', light: '#ffffff' } }) : null;
   const mine = user ? await db.complaint.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } }) : [];
   return (
     <>
@@ -43,6 +45,12 @@ export default async function Help() {
                   {contact.whatsapp && <a className="btn small" style={{ background: '#1f8f4e' }} href={waLink(contact.whatsapp, 'Assalam o Alaikum, I need help with DOKTORUM.')} target="_blank" rel="noreferrer">WhatsApp {fmtPhone(contact.whatsapp)}</a>}
                   {contact.helpline && <a className="btn small ghost" href={`tel:${contact.helpline}`}>Call {fmtPhone(contact.helpline)}</a>}
                 </div>
+                {qr && (
+                  <figure className="wa-qr">
+                    <img src={qr} width={160} height={160} alt={`QR code to chat with DOKTORUM on WhatsApp, ${fmtPhone(contact.whatsapp)}`} />
+                    <figcaption className="meta">On a computer? Scan with your phone camera to open the chat.</figcaption>
+                  </figure>
+                )}
               </div>
             )}
             <ActionForm action={complaintAction} className="card" done="Thank you. Your reference is {ref}.">
