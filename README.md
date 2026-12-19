@@ -1,0 +1,127 @@
+# DOKTORUM
+
+Home healthcare and clinic bookings for an Islamabad pilot: verified doctors (clinic, home visit or phone), home nursing, and home lab sample collection, with an operations back office.
+
+Built with Next.js 15 (App Router, server actions), React 19, Prisma and PostgreSQL. English and Urdu (right-to-left).
+
+## What works today
+
+**Patients**
+- Browse verified doctors by specialty, sector, mode and fee. Only doctors whose registration has been checked and is not expired are listed.
+- Book in four steps: service, time, details, review. The full fee is shown before confirming, and prices are always recalculated on the server.
+- Log in with a one-time SMS code. A booking started while logged out is kept through the login.
+- Two people can never book the same slot: the database enforces it.
+- Cancel or reschedule within the policy. Free cancellation up to 4 hours before; after that a 30% charge, with the refund worked out automatically.
+- Family members, consent history, complaints, feedback and ratings.
+- Lab reports appear only after a named, registered reviewer approves them.
+- Every page shows an emergency notice (Rescue 1122, Edhi 115).
+
+**Providers**
+- Doctors, nurses, LHVs and phlebotomists can apply.
+- An application stays hidden until an admin verifies it with a written note.
+
+**Back office (`/admin`)**
+- Roles: Admin, Dispatcher, Finance.
+- Pages:
+  - dashboard
+  - bookings and staff assignment
+  - lab pipeline and report approval
+  - provider verification
+  - payments (reconcile with evidence, refunds)
+  - complaints
+  - audit log
+  - settings: service switches, fees and policy, catalogue prices, staff roles
+- Finance sees money fields only.
+- Each privileged action is written to the audit log.
+
+## Run it locally
+
+Requirements: Node 20+ and PostgreSQL 14+.
+
+```bash
+npm install
+cp .env.example .env               # then edit it (see below)
+npx prisma migrate dev             # creates the tables
+SEED_SAMPLE_DATA=true npm run db:seed   # sectors + sample doctors, staff, nursing and lab catalogue
+npm run dev                        # http://localhost:3000
+```
+
+Log in with any Pakistani mobile number (03XXXXXXXXX).
+- With `SMS_PROVIDER="console"`, the code is printed in the terminal running the server.
+- In development you can set `OTP_DEV_ECHO="true"` to show it on screen; this is ignored in production.
+- To reach `/admin`, put your number in `ADMIN_PHONES` before logging in.
+
+Checks:
+
+```bash
+npm run typecheck
+npm test            # business rules: slots, pricing, cancellation, status flow
+npm run build
+```
+
+## Environment variables
+
+| Name | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string. |
+| `AUTH_SECRET` | Long random string for hashing login codes and sessions: `openssl rand -hex 32`. |
+| `ADMIN_PHONES` | Comma-separated numbers that become Admin when they log in. Admins can then give other staff roles in Settings. |
+| `SMS_PROVIDER` | `console` (log codes) or `http` (send through a gateway). |
+| `SMS_API_URL`, `SMS_API_KEY`, `SMS_SENDER_ID` | Gateway settings for `http`. |
+| `OTP_DEV_ECHO` | Development only. Shows the code on screen. |
+| `PAYMENT_WEBHOOK_SECRET` | Secret for signed payment confirmations. The endpoint refuses all requests while it is unset or `change-me`. |
+
+## Deploy to Vercel
+
+1. Create a PostgreSQL database. Neon and Supabase both have free tiers; pick a region near Pakistan such as Singapore or Mumbai.
+2. Import this repository in Vercel.
+3. Add the environment variables above:
+   - Set `DATABASE_URL` to the pooled connection string.
+   - Set `SMS_PROVIDER="http"` once a gateway is contracted. Until then, codes appear in Vercel's function logs.
+4. Deploy. The `vercel-build` script runs `prisma migrate deploy`, so the tables are created and kept up to date on each deploy.
+5. Seed the sectors once, from your machine, with `DATABASE_URL` pointing at the production database:
+
+   ```bash
+   npm run db:seed
+   ```
+
+   Without `SEED_SAMPLE_DATA`, this adds only the pilot sectors and the service switches, all off. **Do not seed sample data into production**: the sample doctors are fictional.
+6. Log in with a number from `ADMIN_PHONES`. Then:
+   - verify real providers
+   - add nursing and lab catalogue items and prices
+   - turn services on in **Admin → Settings**
+
+Any Node host that runs `npm run build && npm start` also works (Railway, Render, a VPS).
+
+## Connecting real services
+
+**SMS:** `lib/sms.ts` posts `{ to, from, text }` with a Bearer key. Adjust `sendHttp()` to match the contracted provider's API.
+
+**Payments:** cash and bank transfer are confirmed by Finance in **Admin → Payments**, with a receipt or transaction reference. For JazzCash, Easypaisa or a gateway, have its callback (or a small adapter) POST to `/api/payments/confirm`:
+
+```json
+{ "ref": "DK-000123", "amount": 4300, "method": "JAZZCASH", "paymentRef": "T123" }
+```
+
+Add the header `x-signature`, set to the hex HMAC-SHA256 of the raw body using `PAYMENT_WEBHOOK_SECRET`. The endpoint checks that the amount and method match the booking. Nothing else can mark a booking paid.
+
+## Not built yet
+
+- File uploads for provider documents and lab report PDFs: needs object storage such as S3, R2 or Supabase Storage. Reports are entered as text by the approving reviewer for now.
+- Live SMS and payment gateway contracts (adapters are in place, see above).
+- Provider-facing dashboard (staff currently work through `/admin`).
+- Mobile apps, video consultations and e-prescriptions (Phase 2 in the SRS).
+- Rate limiting at the edge. Login codes are already limited per number; put the site behind Vercel's or Cloudflare's protection too.
+
+## Project layout
+
+```
+app/                pages, server actions (app/actions.ts, app/admin/actions.ts), API routes
+app/admin/          back office
+components/         shared UI
+lib/rules.ts        pure business rules (pricing, slots, cancellation, status flow), unit tested
+lib/auth.ts         OTP login, sessions, role checks
+lib/i18n.ts         English and Urdu text
+prisma/             schema, migrations, seed
+tests/              unit tests
+```

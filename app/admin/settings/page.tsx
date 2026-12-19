@@ -1,0 +1,72 @@
+import { db } from '@/lib/db';
+import { saveCatalogItemAction, saveSettingsAction, setRoleAction, toggleServiceAction } from '../actions';
+import { ActionButton, ActionForm } from '@/components/client';
+import { bookableKinds, getSettings } from '@/lib/settings';
+import { pageRole } from '../guard';
+
+const LABELS = { homeSurcharge: 'Home-visit travel surcharge (Rs)', collectionFee: 'Home sample collection fee (Rs)', cancelFreeHours: 'Free cancellation until (hours before)', cancelLatePercent: 'Late cancellation charge (%)', bookingDaysAhead: 'Booking window (days ahead)' } as const;
+
+export default async function AdminSettings() {
+  await pageRole(['ADMIN'], '/admin/settings');
+  const [open, cfg, items, staff] = await Promise.all([
+    bookableKinds(), getSettings(), db.catalogItem.findMany({ orderBy: [{ kind: 'asc' }, { sortOrder: 'asc' }] }),
+    db.user.findMany({ where: { role: { not: 'PATIENT' } }, orderBy: { role: 'asc' } })
+  ]);
+  return (
+    <div style={{ display: 'grid', gap: 32 }}>
+      <section>
+        <h2>Bookable services</h2>
+        <p className="meta">Switch a service on only after its staffing, coverage, pricing and readiness are confirmed.</p>
+        {([['DOCTOR', 'Doctor consultations'], ['NURSING', 'Home nursing'], ['LAB', 'Home sample collection']] as const).map(([k, l]) => (
+          <div className="opt between" key={k} style={{ cursor: 'default' }}>
+            <span>{l}<small>{open[k] ? 'Bookable on the public site' : 'Not bookable'}</small></span>
+            <ActionButton className="small ghost" run={toggleServiceAction.bind(null, k, !open[k])} confirm={<>{open[k] ? 'Stop new bookings for' : 'Open bookings for'} {l.toLowerCase()}?</>}>{open[k] ? 'Pause' : 'Make bookable'}</ActionButton>
+          </div>
+        ))}
+      </section>
+      <section>
+        <h2>Fees and policy</h2>
+        <ActionForm action={saveSettingsAction} className="grid2" reset={false} done="Saved.">
+          {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map(k => (
+            <div className="field" key={k}><label htmlFor={k}>{LABELS[k]}</label><input id={k} name={k} type="number" min={0} defaultValue={cfg[k]} /></div>
+          ))}
+          <div className="field"><button type="submit">Save settings</button></div>
+        </ActionForm>
+      </section>
+      <section>
+        <h2>Catalogue prices</h2>
+        <div className="scroll">
+          <table className="data stack">
+            <thead><tr><th>Service</th><th>Type</th><th>Price and status</th></tr></thead>
+            <tbody>
+              {items.map(i => (
+                <tr key={i.id}>
+                  <td>{i.name}</td>
+                  <td>{i.kind === 'LAB' ? 'Lab test' : 'Nursing'}</td>
+                  <td>
+                    <ActionForm action={saveCatalogItemAction} className="inline" reset={false} done="Saved.">
+                      <input type="hidden" name="id" value={i.id} />
+                      <input name="price" type="number" min={0} defaultValue={i.price} aria-label={`Price for ${i.name}`} style={{ maxWidth: 130 }} />
+                      <label className="row" style={{ margin: 0 }}><input type="checkbox" name="active" defaultChecked={i.active} style={{ width: 20, minHeight: 20 }} /> Offered</label>
+                      <button type="submit" className="small">Save</button>
+                    </ActionForm>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Staff roles</h2>
+        <p className="meta">The person must log in once first. Dispatchers manage bookings and complaints; finance staff see payments only.</p>
+        <ActionForm action={setRoleAction} className="inline" done="Role updated.">
+          <input name="phone" required placeholder="03XXXXXXXXX" aria-label="Mobile number" inputMode="numeric" />
+          <select name="role" aria-label="Role" defaultValue="DISPATCHER">{['PATIENT', 'PROVIDER', 'DISPATCHER', 'FINANCE', 'ADMIN'].map(r => <option key={r} value={r}>{r.toLowerCase()}</option>)}</select>
+          <button type="submit" className="small">Set role</button>
+        </ActionForm>
+        <ul>{staff.map(u => <li key={u.id}>{u.name || 'Unnamed'} · {u.phone} · {u.role.toLowerCase()}</li>)}</ul>
+      </section>
+    </div>
+  );
+}

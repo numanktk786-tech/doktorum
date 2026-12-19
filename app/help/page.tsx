@@ -1,0 +1,57 @@
+import { getUser } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { complaintAction } from '@/app/actions';
+import { ActionForm } from '@/components/client';
+import { PageHead, StatusBadge } from '@/components/ui';
+import { complaintRef } from '@/lib/rules';
+
+export const metadata = { title: 'Help and complaints' };
+export const dynamic = 'force-dynamic';
+
+const FAQ: [string, string][] = [
+  ['Can I book for a family member?', 'Yes. Add them under Account, then choose them as the patient when you book.'],
+  ['When is my payment marked as paid?', 'Only after DOKTORUM finance or the payment provider confirms it. A screen in the app alone never marks a payment as paid.'],
+  ['How do I get my lab report?', "It appears in your booking once the laboratory's authorised reviewer releases it, and we send you an SMS."],
+  ['What if the provider does not arrive?', 'Raise a complaint below with your booking reference. A no-show by the provider is refunded in full.'],
+  ['Do you offer emergency or ambulance services?', 'No. For emergencies call Rescue 1122 or Edhi 115.']
+];
+
+export default async function Help() {
+  const user = await getUser();
+  const mine = user ? await db.complaint.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } }) : [];
+  return (
+    <>
+      <PageHead title="Help and complaints" lead="We aim to reply to every request within one working day." />
+      <section className="band">
+        <div className="wrap wizard">
+          <div>
+            <h2>Common questions</h2>
+            {FAQ.map(([q, a]) => (
+              <details className="card" style={{ marginBottom: 10 }} key={q}>
+                <summary style={{ fontWeight: 700, cursor: 'pointer', minHeight: 28 }}>{q}</summary>
+                <p style={{ margin: '10px 0 0' }}>{a}</p>
+              </details>
+            ))}
+          </div>
+          <div>
+            <ActionForm action={complaintAction} className="card" done="Thank you. Your reference is {ref}.">
+              <h3>Raise a complaint or request</h3>
+              <div className="field"><label htmlFor="type">Type</label>
+                <select id="type" name="type">{['Provider did not arrive', 'Billing or refund', 'Quality of care', 'Report or results', 'Privacy concern', 'Other'].map(t => <option key={t}>{t}</option>)}</select></div>
+              <div className="field"><label htmlFor="bookingRef">Booking reference (optional)</label><input id="bookingRef" name="bookingRef" placeholder="DK-000123" /></div>
+              {!user && <div className="field"><label htmlFor="contact">Mobile number</label><input id="contact" name="contact" required inputMode="numeric" placeholder="03XXXXXXXXX" /></div>}
+              <div className="field"><label htmlFor="text">What happened?</label><textarea id="text" name="text" required maxLength={3000} /></div>
+              <button type="submit">Submit</button>
+            </ActionForm>
+            {mine.length > 0 && (
+              <div className="card" style={{ marginTop: 16 }}>
+                <h3>Your requests</h3>
+                {mine.map(c => <p key={c.id} className="between" style={{ margin: 0 }}><span>{complaintRef(c.number)} · {c.type}</span><StatusBadge status={c.status} /></p>)}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

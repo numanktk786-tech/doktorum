@@ -1,0 +1,318 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  PROVIDER
+  DISPATCHER
+  FINANCE
+  ADMIN
+}
+
+enum ServiceKind {
+  DOCTOR
+  NURSING
+  LAB
+}
+
+enum ConsultMode {
+  CLINIC
+  HOME
+  REMOTE
+}
+
+enum ProviderType {
+  DOCTOR
+  NURSE
+  LHV
+  PHYSIOTHERAPIST
+  LAB_TECHNICIAN
+  PHLEBOTOMIST
+  CAREGIVER
+}
+
+enum VerificationState {
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  ASSIGNED
+  ON_THE_WAY
+  IN_PROGRESS
+  SAMPLE_COLLECTED
+  RECEIVED_BY_LAB
+  PROCESSING
+  REPORT_READY
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  JAZZCASH
+  EASYPAISA
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum ConsentType {
+  SHARE_RECORDS
+  SMS_UPDATES
+  BOOKING_DATA_SHARING
+}
+
+model User {
+  id         String         @id @default(cuid())
+  phone      String         @unique
+  name       String?
+  role       Role           @default(PATIENT)
+  createdAt  DateTime       @default(now())
+  sessions   Session[]
+  family     FamilyMember[]
+  consents   Consent[]
+  bookings   Booking[]
+  complaints Complaint[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model FamilyMember {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  relation  String
+  createdAt DateTime @default(now())
+}
+
+/// Append-only: the latest row per (user, type) is the current choice.
+model Consent {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      ConsentType
+  granted   Boolean
+  createdAt DateTime    @default(now())
+
+  @@index([userId, type, createdAt])
+}
+
+model Area {
+  code   String  @id
+  active Boolean @default(true)
+}
+
+model Provider {
+  id                     String            @id @default(cuid())
+  type                   ProviderType
+  name                   String
+  phone                  String
+  cnic                   String?
+  specialty              String?
+  qualifications         String
+  yearsExperience        Int               @default(0)
+  registrationNo         String?
+  registrationValidUntil DateTime?
+  verification           VerificationState @default(UNDER_REVIEW)
+  verifiedAt             DateTime?
+  verifiedBy             String?
+  reviewNote             String?
+  clinicAddress          String?
+  areas                  String[]
+  modes                  ConsultMode[]
+  feeClinic              Int?
+  feeHome                Int?
+  feeRemote              Int?
+  workDays               Int[]
+  startHour              Int               @default(17)
+  endHour                Int               @default(21)
+  slotMinutes            Int               @default(30)
+  createdAt              DateTime          @default(now())
+  bookings               Booking[]         @relation("BookedProvider")
+  assignments            Booking[]         @relation("AssignedStaff")
+  slotClaims             SlotClaim[]
+
+  @@index([type, verification])
+}
+
+model CatalogItem {
+  id          String        @id @default(cuid())
+  kind        ServiceKind
+  name        String
+  description String
+  price       Int
+  needsFast   Boolean       @default(false)
+  active      Boolean       @default(true)
+  sortOrder   Int           @default(0)
+  lines       BookingLine[]
+}
+
+model ServiceSetting {
+  kind      ServiceKind @id
+  bookable  Boolean     @default(false)
+  updatedBy String?
+  updatedAt DateTime    @updatedAt
+}
+
+/// Integer settings such as fees and policy values (see lib/settings.ts).
+model Setting {
+  key   String @id
+  value Int
+}
+
+model Booking {
+  id              String         @id @default(cuid())
+  number          Int            @unique @default(autoincrement())
+  kind            ServiceKind
+  userId          String
+  user            User           @relation(fields: [userId], references: [id])
+  patientName     String
+  providerId      String?
+  provider        Provider?      @relation("BookedProvider", fields: [providerId], references: [id])
+  mode            ConsultMode?
+  startsAt        DateTime
+  windowEnd       DateTime?
+  area            String?
+  address         String?
+  notes           String?
+  status          BookingStatus  @default(CONFIRMED)
+  assignedStaffId String?
+  assignedStaff   Provider?      @relation("AssignedStaff", fields: [assignedStaffId], references: [id])
+  payMethod       PaymentMethod
+  payStatus       PaymentStatus  @default(PENDING)
+  paymentRef      String?
+  total           Int
+  cancellationFee Int?
+  refundAmount    Int?
+  rating          Int?
+  feedback        String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  lines           BookingLine[]
+  events          BookingEvent[]
+  slotClaim       SlotClaim?
+  report          Report?
+
+  @@index([userId, startsAt])
+  @@index([kind, status])
+}
+
+model BookingLine {
+  id            String       @id @default(cuid())
+  bookingId     String
+  booking       Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  label         String
+  amount        Int
+  catalogItemId String?
+  catalogItem   CatalogItem? @relation(fields: [catalogItemId], references: [id])
+}
+
+/// One row per held doctor slot. The unique index is what prevents double booking.
+model SlotClaim {
+  id         String   @id @default(cuid())
+  providerId String
+  provider   Provider @relation(fields: [providerId], references: [id])
+  startsAt   DateTime
+  bookingId  String   @unique
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, startsAt])
+}
+
+/// Status history, including each lab sample tracking step.
+model BookingEvent {
+  id        String        @id @default(cuid())
+  bookingId String
+  booking   Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  status    BookingStatus
+  actor     String
+  note      String?
+  createdAt DateTime      @default(now())
+
+  @@index([bookingId, createdAt])
+}
+
+model Report {
+  id                   String   @id @default(cuid())
+  bookingId            String   @unique
+  booking              Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  reviewerName         String
+  reviewerRegistration String
+  summary              String
+  approvedBy           String
+  releasedAt           DateTime @default(now())
+}
+
+model Complaint {
+  id         String          @id @default(cuid())
+  number     Int             @unique @default(autoincrement())
+  userId     String?
+  user       User?           @relation(fields: [userId], references: [id])
+  contact    String?
+  bookingRef String?
+  type       String
+  text       String
+  status     ComplaintStatus @default(OPEN)
+  assignee   String?
+  resolution String?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+}
+
+/// Append-only record of privileged actions and important changes.
+model AuditLog {
+  id       String   @id @default(cuid())
+  at       DateTime @default(now())
+  actorId  String?
+  actor    String
+  action   String
+  entity   String
+  entityId String?
+  detail   String?
+
+  @@index([at])
+}
