@@ -39,7 +39,7 @@ export default async function AdminHospitals() {
                 <td>
                   {h.partner
                     ? <ActionButton run={setHospitalPartnerAction.bind(null, h.id, false)} confirm={<>Hide {h.name}’s public page and partner badge?</>}>Hide listing</ActionButton>
-                    : <ActionButton run={setHospitalPartnerAction.bind(null, h.id, true)} confirm={<>Confirm the partnership agreement with {h.name} is signed, and show it publicly as a partner hospital?</>}>List as partner</ActionButton>}
+                    : <ActionButton run={setHospitalPartnerAction.bind(null, h.id, true)} confirm={<>Confirm the partnership agreement with {h.name} is signed? Its page goes public with its services and doctor list. Unverified doctors show as “call to book” until you verify them.</>}>List as partner</ActionButton>}
                 </td>
               </tr>
             ))}

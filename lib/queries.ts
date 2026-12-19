@@ -70,7 +70,14 @@ export async function partnerHospital(slug: string) {
     },
     orderBy: [{ specialty: 'asc' }, { name: 'asc' }]
   });
-  return { ...h, providers };
+  // The hospital's own roster, not yet checked by DOKTORUM: shown by name only, call to book.
+  // Rejected profiles are never shown; no phone, CNIC or review notes leave the server.
+  const listed = await db.provider.findMany({
+    where: { hospitalId: h.id, verification: 'UNDER_REVIEW' },
+    select: { id: true, name: true, specialty: true, qualifications: true, bio: true, timingsNote: true, sourceUrl: true },
+    orderBy: [{ specialty: 'asc' }, { name: 'asc' }]
+  });
+  return { ...h, providers, listed };
 }
 
 export const partnerHospitals = () => db.hospital.findMany({ where: { partner: true }, select: { name: true, slug: true, tagline: true, branches: true }, orderBy: { name: 'asc' } });

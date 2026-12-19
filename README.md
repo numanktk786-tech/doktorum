@@ -110,7 +110,9 @@ Nothing becomes public by importing:
 1. **Doctors arrive “Under review”.** The hospital site does not publish PM&DC numbers, and only gives fees and timings for a few doctors. In **Admin → Provider verification**, open **Edit details** for each doctor. Add their registration number and expiry date, fee and working hours, check the registration on the PM&DC (or NCH) website, then **Verify**. Doctors can't be verified without these details.
 2. **The hospital page stays hidden** until you click **List as partner** in **Admin → Hospitals**, once the agreement is signed. That turns on `/hospitals/saeed-international-hospital`, the “Partner hospital” badge on doctor cards, the hospital filter on the doctors page, and the home page section.
 
-Physiotherapists, homeopaths and psychologists appear on the hospital page with a “Call to book” button. Only doctors can be booked online.
+Once the hospital is listed, doctors you haven't verified yet still appear on its page. They are in a separate "More doctors at this hospital" section with a **Call to book** button, no "Verified" badge, and a notice that DOKTORUM hasn't checked their registration yet. They are not in doctor search and can't be booked online until verified. Rejected doctors never appear.
+
+Verified physiotherapists, homeopaths and psychologists appear on the hospital page with a “Call to book” button. Only doctors can be booked online.
 
 To add another hospital, copy `prisma/partners/saeed.ts`, change the data, and add a matching `db:import:…` script.
 

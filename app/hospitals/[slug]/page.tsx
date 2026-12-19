@@ -56,7 +56,8 @@ export default async function HospitalPage({ params }: { params: Promise<{ slug:
 
           <div>
             <h2>Doctors</h2>
-            {h.providers.length === 0 && <p className="meta">Doctor profiles are being verified and will appear here soon. Call the hospital to book in the meantime.</p>}
+            {h.providers.length === 0 && h.listed.length === 0 && <p className="meta">Doctor profiles are being added. Call the hospital to book in the meantime.</p>}
+            {h.providers.length > 0 && h.listed.length > 0 && <p className="meta">Verified doctors can be booked online here. More of the hospital’s doctors are listed below.</p>}
             {[...groups].map(([specialty, list]) => (
               <div key={specialty} style={{ marginBottom: 20 }}>
                 <h3>{specialty}</h3>
@@ -87,6 +88,30 @@ export default async function HospitalPage({ params }: { params: Promise<{ slug:
               </div>
             ))}
           </div>
+
+          {h.listed.length > 0 && (
+            <div>
+              <h2>{h.providers.length ? 'More doctors at this hospital' : 'Doctors at this hospital'}</h2>
+              <p className="notice">
+                Listed from {h.name}’s own doctor list. DOKTORUM has not yet checked these doctors’ registrations, so they can’t be booked online yet.
+                Call the hospital to book: <a href={tel(h.appointmentPhone || h.phone)}>{h.appointmentPhone || h.phone}</a>.
+              </p>
+              <div className="cards">
+                {h.listed.map(p => (
+                  <div className="card" key={p.id}>
+                    <h3 style={{ marginBottom: 4 }}>{p.name}</h3>
+                    <div className="meta"><b>{p.specialty}</b>{p.qualifications ? ` · ${p.qualifications}` : ''}</div>
+                    {p.bio && <p className="meta" style={{ marginTop: 6 }}>{p.bio}</p>}
+                    {p.timingsNote && <p className="meta">{p.timingsNote}</p>}
+                    <div className="actions">
+                      <a className="btn small ghost" href={tel(h.appointmentPhone || h.phone)}>Call to book</a>
+                      {p.sourceUrl && <a className="btn small ghost" href={p.sourceUrl} target="_blank" rel="noreferrer">Hospital profile</a>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
     </>
