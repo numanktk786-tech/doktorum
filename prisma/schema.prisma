@@ -173,6 +173,7 @@ model Provider {
   startHour              Int               @default(17)
   endHour                Int               @default(21)
   slotMinutes            Int               @default(30)
+  daysOff                String[]
   hospitalId             String?
   hospital               Hospital?         @relation(fields: [hospitalId], references: [id])
   bio                    String?

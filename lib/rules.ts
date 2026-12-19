@@ -118,6 +118,8 @@ export interface Schedule {
   startHour: number;
   endHour: number;
   slotMinutes: number;
+  /** PKT dates (YYYY-MM-DD) the provider is not working. */
+  daysOff?: string[];
 }
 
 /**
@@ -125,7 +127,7 @@ export interface Schedule {
  * `leadMinutes` from `now` are left out; `taken` holds start times already claimed.
  */
 export function slotsForDate(s: Schedule, date: string, now: Date, taken: Set<number>, leadMinutes = 60) {
-  if (!s.workDays.includes(pktWeekday(date)) || s.slotMinutes <= 0) return [];
+  if (!s.workDays.includes(pktWeekday(date)) || s.slotMinutes <= 0 || s.daysOff?.includes(date)) return [];
   const out: { startsAt: Date; taken: boolean }[] = [];
   for (let m = s.startHour * 60; m + s.slotMinutes <= s.endHour * 60; m += s.slotMinutes) {
     const startsAt = pktInstant(date, Math.floor(m / 60), m % 60);

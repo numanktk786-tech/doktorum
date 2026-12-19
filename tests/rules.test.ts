@@ -70,3 +70,13 @@ test('phone numbers and references', () => {
   assert.equal(parseBookingRef('dk-000042'), 42);
   assert.equal(parseBookingRef('42'), null);
 });
+
+test('days off remove every slot on that date only', async () => {
+  const { slotsForDate, isValidSlot, pktInstant } = await import('../lib/rules');
+  const s = { workDays: [0, 1, 2, 3, 4, 5, 6], startHour: 17, endHour: 19, slotMinutes: 30, daysOff: ['2030-03-05'] };
+  const now = pktInstant('2030-03-01', 9);
+  assert.deepEqual(slotsForDate(s, '2030-03-05', now, new Set()), []);
+  assert.equal(slotsForDate(s, '2030-03-06', now, new Set()).length, 4);
+  assert.equal(isValidSlot(s, pktInstant('2030-03-05', 17), now), false);
+  assert.equal(isValidSlot(s, pktInstant('2030-03-06', 17), now), true);
+});

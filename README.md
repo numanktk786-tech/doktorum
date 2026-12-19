@@ -87,6 +87,17 @@ npm run build
 
 Any Node host that runs `npm run build && npm start` also works (Railway, Render, a VPS).
 
+## Doctor and staff dashboard (`/provider`)
+
+Verified doctors, nurses and other staff log in with **their own mobile number**, the one on their profile. They get a **My appointments** page with:
+- today's appointments, the next two weeks, and anything still open from the past week
+- **Mark seen**, **No-show**, **Accept visit** for their own home visits, and home-visit steps such as **On the way**
+- **Days off**: patients can't book those dates. A day with existing bookings can't be taken off until operations moves them.
+
+Steps that belong to operations or the lab (assigning staff, lab processing, releasing reports) stay in Admin.
+
+For privacy, a number shared by more than one profile sees no appointments. The imported hospital doctors all start with the hospital's helpline, so put each doctor's own mobile in **Edit details** before they log in.
+
 ## Partner hospitals
 
 Saeed International Hospital (G-8 and G-11 Markaz) is included as the first partner hospital: its profile, nine services and 26 doctors as published on [saeedhospital.com](https://saeedhospital.com).
