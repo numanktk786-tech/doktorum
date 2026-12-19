@@ -4,9 +4,9 @@
  * until an administrator confirms staffing, coverage and pricing.
  */
 import { PrismaClient, type ConsultMode, type ProviderType } from '@prisma/client';
+import { AREAS, seedBase } from './base';
 
 const db = new PrismaClient();
-const AREAS = ['G-11', 'G-10', 'G-9', 'F-11', 'F-10', 'F-8', 'F-7', 'E-11', 'I-8', 'I-10'];
 
 type Doc = { name: string; specialty: string; qualifications: string; yearsExperience: number; areas: string[]; modes: ConsultMode[]; feeClinic?: number; feeHome?: number; feeRemote?: number; clinicAddress?: string; workDays: number[]; startHour: number; endHour: number };
 const DOCTORS: Doc[] = [
@@ -41,8 +41,7 @@ const TESTS = [
 ] as const;
 
 async function main() {
-  for (const code of AREAS) await db.area.upsert({ where: { code }, update: {}, create: { code } });
-  for (const kind of ['DOCTOR', 'NURSING', 'LAB'] as const) await db.serviceSetting.upsert({ where: { kind }, update: {}, create: { kind, bookable: false } });
+  await seedBase(db);
 
   if (process.env.SEED_SAMPLE_DATA !== 'true') {
     console.log('Seeded areas and service switches (all services off). Set SEED_SAMPLE_DATA=true for sample providers and prices.');

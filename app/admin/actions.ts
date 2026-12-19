@@ -9,6 +9,8 @@ import { sendSms } from '@/lib/sms';
 import { DEFAULTS, type SettingKey } from '@/lib/settings';
 import { complaintRef, isDateString, isValidPkMobile, nextStatus, normalisePhone, parseBookingRef, pktInstant, STATUS_LABEL, TERMINAL } from '@/lib/rules';
 import type { Result } from '../actions';
+import { AREAS, seedBase } from '@/prisma/base';
+import { importSaeed } from '@/prisma/partners/saeed';
 
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: e instanceof Error ? e.message : 'Something went wrong.' });
 
@@ -336,6 +338,24 @@ export async function setHospitalPartnerAction(id: string, partner: boolean): Pr
     const actor = await requireRole(['ADMIN']);
     const h = await db.hospital.update({ where: { id }, data: { partner, partnerSince: partner ? new Date() : null } });
     await audit(actor, partner ? 'Partner hospital listed' : 'Partner hospital hidden', 'Hospital', id, h.name);
+    revalidatePath('/', 'layout');
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** One-click setup for a new database: pilot sectors, service switches, and the Saeed hospital roster. */
+export async function setupDataAction(what: 'base' | 'saeed'): Promise<Result> {
+  try {
+    const actor = await requireRole(['ADMIN']);
+    if (what === 'base') {
+      await seedBase(db);
+      await audit(actor, 'Pilot sectors set up', 'Setting', null, AREAS.join(', '));
+    } else {
+      const r = await importSaeed(db);
+      await audit(actor, 'Hospital data imported', 'Hospital', null, `Saeed International Hospital: ${r.added} of ${r.total} doctors added, under review`);
+    }
     revalidatePath('/', 'layout');
     return { ok: true };
   } catch (e) {

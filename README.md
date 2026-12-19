@@ -79,14 +79,8 @@ npm run build
    - Set `DATABASE_URL` to the pooled connection string.
    - Set `SMS_PROVIDER="http"` once a gateway is contracted. Until then, codes appear in Vercel's function logs.
 4. Deploy. The `vercel-build` script runs `prisma migrate deploy`, so the tables are created and kept up to date on each deploy.
-5. Seed the sectors once, from your machine, with `DATABASE_URL` pointing at the production database:
-
-   ```bash
-   npm run db:seed
-   ```
-
-   Without `SEED_SAMPLE_DATA`, this adds only the pilot sectors and the service switches, all off. **Do not seed sample data into production**: the sample doctors are fictional.
-6. Log in with a number from `ADMIN_PHONES`. Then:
+5. Open the site and log in with a number from `ADMIN_PHONES`. The code appears in Vercel's **Logs** until an SMS gateway is connected. In **Admin → Hospitals**, use **Set up** to add the pilot sectors and import Saeed International Hospital. (From a terminal, `npm run db:seed` does the same for the sectors. **Never** set `SEED_SAMPLE_DATA` in production: the sample doctors are fictional.)
+6. Then, in Admin:
    - verify real providers
    - add nursing and lab catalogue items and prices
    - turn services on in **Admin → Settings**
@@ -95,11 +89,9 @@ Any Node host that runs `npm run build && npm start` also works (Railway, Render
 
 ## Partner hospitals
 
-Saeed International Hospital (G-8 and G-11 Markaz) is included as the first partner hospital: its profile, nine services and 26 doctors as published on [saeedhospital.com](https://saeedhospital.com). Load it once into any database:
+Saeed International Hospital (G-8 and G-11 Markaz) is included as the first partner hospital: its profile, nine services and 26 doctors as published on [saeedhospital.com](https://saeedhospital.com).
 
-```bash
-npm run db:import:saeed     # safe to re-run; never overwrites your edits
-```
+**Loading it on a new site:** log in with a number from `ADMIN_PHONES`, open **Admin → Hospitals**, and use the **Set up** card: **Add pilot sectors**, then **Import Saeed International Hospital**. No database password or terminal is needed. Both steps are safe to repeat. From a terminal you can do the same with `npm run db:seed` and `npm run db:import:saeed`.
 
 Nothing becomes public by importing:
 

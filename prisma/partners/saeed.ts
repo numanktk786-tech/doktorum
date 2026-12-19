@@ -85,40 +85,46 @@ export const DOCTORS: Entry[] = [
   { name: 'Dr. Ismail Younis', specialty: 'ENT', qualifications: 'MBBS, MCPS', years: 12, bio: 'ENT specialist and surgeon.', path: '/dr-ismail-younis-ent-specialist-and-surgeon/' }
 ];
 
+/** Adds the hospital and any of its doctors not already present. Never overwrites edits. */
+export async function importSaeed(db: PrismaClient) {
+  const existing = await db.hospital.findUnique({ where: { slug: HOSPITAL.slug } });
+  const hospital = existing ?? (await db.hospital.create({ data: { ...HOSPITAL, services: { create: SERVICES.map(([name, description], i) => ({ name, description, sortOrder: i })) } } }));
+  let added = 0;
+  for (const d of DOCTORS) {
+    if (await db.provider.findFirst({ where: { hospitalId: hospital.id, name: d.name } })) continue;
+    await db.provider.create({
+      data: {
+        hospitalId: hospital.id,
+        type: d.type ?? 'DOCTOR',
+        name: d.name,
+        phone: HOSPITAL_PHONE,
+        specialty: d.specialty,
+        qualifications: d.qualifications,
+        yearsExperience: d.years,
+        bio: d.bio,
+        sourceUrl: SITE + d.path,
+        clinicAddress: ADDRESS,
+        modes: ['CLINIC'],
+        areas: [],
+        feeClinic: d.feeClinic ?? null,
+        workDays: d.schedule?.days ?? [],
+        startHour: d.schedule?.start ?? 17,
+        endHour: d.schedule?.end ?? 21,
+        timingsNote: d.schedule?.note ?? null,
+        verification: 'UNDER_REVIEW',
+        reviewNote: 'Imported from the hospital website. Add PM&DC (or council) number, fee and timings, then verify.'
+      }
+    });
+    added++;
+  }
+  return { hospitalAdded: !existing, added, total: DOCTORS.length };
+}
+
 async function main() {
   const db = new PrismaClient();
   try {
-    const existing = await db.hospital.findUnique({ where: { slug: HOSPITAL.slug } });
-    const hospital = existing ?? (await db.hospital.create({ data: { ...HOSPITAL, services: { create: SERVICES.map(([name, description], i) => ({ name, description, sortOrder: i })) } } }));
-    let added = 0;
-    for (const d of DOCTORS) {
-      if (await db.provider.findFirst({ where: { hospitalId: hospital.id, name: d.name } })) continue;
-      await db.provider.create({
-        data: {
-          hospitalId: hospital.id,
-          type: d.type ?? 'DOCTOR',
-          name: d.name,
-          phone: HOSPITAL_PHONE,
-          specialty: d.specialty,
-          qualifications: d.qualifications,
-          yearsExperience: d.years,
-          bio: d.bio,
-          sourceUrl: SITE + d.path,
-          clinicAddress: ADDRESS,
-          modes: ['CLINIC'],
-          areas: [],
-          feeClinic: d.feeClinic ?? null,
-          workDays: d.schedule?.days ?? [],
-          startHour: d.schedule?.start ?? 17,
-          endHour: d.schedule?.end ?? 21,
-          timingsNote: d.schedule?.note ?? null,
-          verification: 'UNDER_REVIEW',
-          reviewNote: 'Imported from the hospital website. Add PM&DC (or council) number, fee and timings, then verify.'
-        }
-      });
-      added++;
-    }
-    console.log(`${existing ? 'Hospital already present' : 'Hospital added'}; ${added} of ${DOCTORS.length} doctors added (under review).`);
+    const r = await importSaeed(db);
+    console.log(`${r.hospitalAdded ? 'Hospital added' : 'Hospital already present'}; ${r.added} of ${r.total} doctors added (under review).`);
   } finally {
     await db.$disconnect();
   }
