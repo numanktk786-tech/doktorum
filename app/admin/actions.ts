@@ -384,8 +384,8 @@ export async function saveContactAction(form: FormData): Promise<Result> {
       const raw = String(form.get(key) ?? '').trim();
       const value = raw ? normalisePhone(raw) : '';
       if (value && !isValidPkMobile(value)) throw new Error(`Enter the ${key === 'whatsapp' ? 'WhatsApp' : 'helpline'} number as a mobile number, e.g. 03001234567.`);
-      if (value) await db.textSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
-      else await db.textSetting.deleteMany({ where: { key } });
+      // An empty value is stored too, so clearing a number overrides the built-in default.
+      await db.textSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
       changes.push(`${key}: ${value || 'cleared'}`);
     }
     await audit(actor, 'Contact numbers updated', 'Setting', null, changes.join(', '));

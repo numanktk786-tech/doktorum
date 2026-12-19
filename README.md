@@ -118,7 +118,7 @@ To add another hospital, copy `prisma/partners/saeed.ts`, change the data, and a
 
 ## WhatsApp and booking confirmations
 
-Set the numbers in **Admin → Services and settings → Contact numbers**. They are stored in the database, so changing them needs no redeploy.
+The WhatsApp number defaults to 0345 9804593. Change or clear it in **Admin → Services and settings → Contact numbers**. They are stored in the database, so changing them needs no redeploy.
 
 - **WhatsApp number**: shows as a green "Chat on WhatsApp" button on public pages, in the footer, on Help, and as "WhatsApp us" on each booking page. The booking confirmation SMS ends with "Questions? WhatsApp 03…".
 - **Helpline number**: shown as a Call link next to WhatsApp.
