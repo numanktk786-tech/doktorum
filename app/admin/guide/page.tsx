@@ -39,7 +39,7 @@ export default async function Guide() {
           ['Set your WhatsApp number', <>In <Link href="/admin/settings">Services and settings → Contact numbers</Link>, enter the WhatsApp number patients should message{contact.whatsapp ? <> (now {contact.whatsapp})</> : null}. It appears on every page, on booking confirmations and in confirmation texts.</>],
           ['Check text messages', <>In the same page, press <b>Send me a test SMS</b>. If it fails, the Twilio keys in Vercel need fixing.</>],
           ['Fees and prices', <>Check the home-visit surcharge, sample collection fee and cancellation policy, then the nursing and lab test prices in the catalogue.</>],
-          ['Give your team access', <>Ask each team member to log in once with their own mobile. Then, in <b>Staff roles</b>, make them <i>Dispatcher</i> (bookings, lab, complaints) or <i>Finance</i> (payments only).</>],
+          ['Give your team access', <>Ask each team member to log in once with their own mobile number or email. Then, in <b>Staff roles</b>, enter that same number or email and make them <i>Dispatcher</i> (bookings, lab, complaints) or <i>Finance</i> (payments only).</>],
           ['Open bookings', <>Turn each service on under <b>Bookable services</b> only when staff, coverage and prices are ready.</>]
         ]} />
       )}
@@ -47,10 +47,10 @@ export default async function Guide() {
       {admin && (
         <Section id="doctors" title="Adding and verifying doctors" who="Admin" steps={[
           ['Open the doctor', <>In <Link href="/admin/providers">Provider verification</Link>, press <b>Edit details</b>.</>],
-          ['Fill in the essentials', <>Their <b>own mobile number</b> (so they can log in), PM&amp;DC number and expiry date, consultation fee, working days and hours. Save.</>],
+          ['Fill in the essentials', <>Their <b>own mobile number</b> (for SMS and mobile login) and, if they prefer, their <b>email</b> (for email login), PM&amp;DC number and expiry date, consultation fee, working days and hours. Save.</>],
           ['Check the registration', <>Look the number up on the PM&amp;DC website and see the original documents.</>],
           ['Verify', <>Write what you checked in the review note and press <b>Verify</b>. The doctor appears in search and can be booked online straight away.</>],
-          ['Tell the doctor', <>Send them the website link. They log in with their own number and open <b>My appointments</b> to see patients, mark visits seen and add days off.</>],
+          ['Tell the doctor', <>Send them the website link. They log in with that number or email and open <b>My appointments</b> to see patients, mark visits seen and add days off.</>],
           ['Partner hospital page', <>Once the agreement is signed, press <b>List as partner</b> in <Link href="/admin/hospitals">Hospitals</Link>. Unverified hospital doctors show as “call to book” until you verify them.</>]
         ]} />
       )}

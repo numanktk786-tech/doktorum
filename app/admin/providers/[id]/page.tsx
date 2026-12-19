@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { SPECIALTIES } from '@/lib/queries';
-import { MODE_LABEL } from '@/lib/rules';
+import { MODE_LABEL, pktDateOf } from '@/lib/rules';
 import { ActionForm } from '@/components/client';
 import { StatusBadge } from '@/components/ui';
 import { updateProviderAction } from '../../actions';
@@ -38,6 +38,8 @@ export default async function EditProvider({ params }: { params: Promise<{ id: s
         <div className="grid2">
           <div className="field"><label htmlFor="name">Name</label><input id="name" name="name" defaultValue={p.name} required /></div>
           <div className="field"><label htmlFor="phone">Mobile for SMS</label><input id="phone" name="phone" defaultValue={p.phone} inputMode="tel" required /></div>
+          <div className="field"><label htmlFor="email">Email for dashboard login (optional)</label><input id="email" name="email" type="email" defaultValue={p.email ?? ''} autoCapitalize="none" placeholder="doctor@gmail.com" />
+            <p className="meta">Once verified, the clinician can log in with this email to see their appointments.</p></div>
           <div className="field"><label htmlFor="specialty">Specialty</label>
             <select id="specialty" name="specialty" defaultValue={p.specialty ?? ''}><option value="">Not applicable</option>{specialties.map(s => <option key={s}>{s}</option>)}</select></div>
           <div className="field"><label htmlFor="yearsExperience">Years of experience</label><input id="yearsExperience" name="yearsExperience" type="number" min={0} max={70} defaultValue={p.yearsExperience} /></div>
@@ -49,7 +51,7 @@ export default async function EditProvider({ params }: { params: Promise<{ id: s
         <p className="meta">PM&amp;DC for doctors and dentists, NCH for homeopaths, PNC for nurses. Check it on the council’s website before verifying.</p>
         <div className="grid2">
           <div className="field"><label htmlFor="registrationNo">Registration number</label><input id="registrationNo" name="registrationNo" defaultValue={p.registrationNo ?? ''} /></div>
-          <div className="field"><label htmlFor="registrationValidUntil">Valid until</label><input id="registrationValidUntil" name="registrationValidUntil" type="date" defaultValue={p.registrationValidUntil?.toISOString().slice(0, 10) ?? ''} /></div>
+          <div className="field"><label htmlFor="registrationValidUntil">Valid until</label><input id="registrationValidUntil" name="registrationValidUntil" type="date" defaultValue={p.registrationValidUntil ? pktDateOf(p.registrationValidUntil) : ''} /></div>
         </div>
 
         <h3>Consultations and fees</h3>

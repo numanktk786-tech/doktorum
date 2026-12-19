@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { requireUser, who } from '@/lib/auth';
 import { bookingRef, flowFor, fmtDate, fmtTime, fmtWindow, PAY_LABEL, rs } from '@/lib/rules';
 import { Icon, PageHead, StatusBadge, Track } from '@/components/ui';
 
@@ -12,7 +12,7 @@ export default async function Bookings() {
   const bookings = await db.booking.findMany({ where: { userId: user.id }, orderBy: { startsAt: 'desc' }, include: { provider: true, assignedStaff: true } });
   return (
     <>
-      <PageHead title="My bookings" lead={`Logged in as ${user.name || user.phone}.`} />
+      <PageHead title="My bookings" lead={`Logged in as ${who(user)}.`} />
       <section className="band">
         <div className="wrap">
           <div className="between" style={{ marginBottom: 16 }}>

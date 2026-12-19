@@ -5,9 +5,10 @@ import { revalidatePath } from 'next/cache';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { db } from '@/lib/db';
-import { getUser, logout, requestOtp, verifyOtp } from '@/lib/auth';
+import { getUser, logout, reachPhone, requestOtp, verifyOtp, type LoginTarget } from '@/lib/auth';
+import { notifyUser, smsQuietly } from '@/lib/notify';
+import { isValidEmail, normaliseEmail } from '@/lib/email';
 import { audit } from '@/lib/audit';
-import { sendSms } from '@/lib/sms';
 import { bookableKinds, getSettings } from '@/lib/settings';
 import { getContact } from '@/lib/contact';
 import {
@@ -24,32 +25,56 @@ const fail = (error: unknown): { ok: false; error: string } => {
   return { ok: false, error: 'Something went wrong. Please try again.' };
 };
 
-async function notify(phone: string, text: string) {
-  try {
-    await sendSms(phone, text);
-  } catch (e) {
-    console.error('SMS failed', e);
-  }
-}
+const notify = smsQuietly;
 
 // ---------- login ----------
 
-export async function requestCodeAction(rawPhone: string): Promise<Result<{ devCode?: string }>> {
+/** Reads what the person typed on the login page as a mobile number or an email address. */
+function loginTarget(kind: string, raw: string): LoginTarget {
+  if (kind === 'email') {
+    const value = normaliseEmail(raw);
+    if (!isValidEmail(value)) throw new Error('Enter an email address like name@gmail.com.');
+    return { kind: 'email', value };
+  }
+  const value = normalisePhone(raw);
+  if (!isValidPkMobile(value)) throw new Error('Enter a mobile number like 03001234567.');
+  return { kind: 'phone', value };
+}
+
+export async function requestCodeAction(kind: 'phone' | 'email', raw: string): Promise<Result<{ devCode?: string }>> {
   try {
-    const phone = normalisePhone(rawPhone);
-    if (!isValidPkMobile(phone)) throw new Error('Enter a mobile number like 03001234567.');
-    return { ok: true, ...(await requestOtp(phone)) };
+    return { ok: true, ...(await requestOtp(loginTarget(kind, raw))) };
   } catch (e) {
     return fail(e);
   }
 }
 
-export async function verifyCodeAction(rawPhone: string, code: string, name: string): Promise<Result> {
+export async function verifyCodeAction(kind: 'phone' | 'email', raw: string, code: string, name: string, rawContact = ''): Promise<Result> {
   try {
-    const phone = normalisePhone(rawPhone);
+    const to = loginTarget(kind, raw);
     if (!/^\d{6}$/.test(code)) throw new Error('Enter the 6-digit code.');
-    const user = await verifyOtp(phone, code, name.trim().slice(0, 80));
+    let contact = '';
+    if (kind === 'email' && rawContact.trim()) {
+      contact = normalisePhone(rawContact);
+      if (!isValidPkMobile(contact)) throw new Error('Enter your mobile number like 03001234567.');
+    }
+    const user = await verifyOtp(to, code, name.trim().slice(0, 80), contact);
     await audit(user, 'Logged in', 'User', user.id);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** People who log in by email keep a mobile number on file for booking updates. */
+export async function setContactPhoneAction(form: FormData): Promise<Result> {
+  try {
+    const user = await getUser();
+    if (!user) throw new Error('Please log in again.');
+    const phone = normalisePhone(String(form.get('contactPhone') ?? ''));
+    if (!isValidPkMobile(phone)) throw new Error('Enter a mobile number like 03001234567.');
+    await db.user.update({ where: { id: user.id }, data: { contactPhone: phone } });
+    revalidatePath('/account');
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -163,7 +188,7 @@ export async function createBookingAction(raw: BookingInput): Promise<Result<{ r
     const ref = bookingRef(booking.number);
     await audit(user, 'Booking created', 'Booking', ref, `${input.kind}, Rs ${booking.total}`);
     const { whatsapp } = await getContact();
-    await notify(user.phone, `DOKTORUM: booking ${ref} confirmed for ${fmtDate(startsAt)}, ${fmtTime(startsAt)}. Total Rs ${booking.total}.${whatsapp ? ` Questions? WhatsApp ${whatsapp}` : ''}`);
+    await notifyUser(user, `DOKTORUM: booking ${ref} confirmed for ${fmtDate(startsAt)}, ${fmtTime(startsAt)}. Total Rs ${booking.total}.${whatsapp ? ` Questions? WhatsApp ${whatsapp}` : ''}`);
     revalidatePath('/bookings');
     return { ok: true, ref };
   } catch (e) {
@@ -197,7 +222,7 @@ export async function cancelBookingAction(ref: string): Promise<Result<{ fee: nu
       })
     ]);
     await audit(user, 'Booking cancelled', 'Booking', ref, `Charge Rs ${fee}, refund Rs ${refund}`);
-    await notify(user.phone, `DOKTORUM: booking ${ref} is cancelled.${fee ? ` Cancellation charge Rs ${fee}.` : ''}`);
+    await notifyUser(user, `DOKTORUM: booking ${ref} is cancelled.${fee ? ` Cancellation charge Rs ${fee}.` : ''}`);
     revalidatePath('/bookings');
     return { ok: true, fee };
   } catch (e) {
@@ -223,7 +248,7 @@ export async function rescheduleBookingAction(ref: string, startsAtIso: string):
       db.booking.update({ where: { id: b.id }, data: { startsAt, events: { create: { status: b.status, actor: 'Patient', note: `Rescheduled from ${b.startsAt.toISOString()}` } } } })
     ]);
     await audit(user, 'Booking rescheduled', 'Booking', ref, `${b.startsAt.toISOString()} → ${startsAt.toISOString()}`);
-    await notify(user.phone, `DOKTORUM: booking ${ref} moved to ${fmtDate(startsAt)}, ${fmtTime(startsAt)}.`);
+    await notifyUser(user, `DOKTORUM: booking ${ref} moved to ${fmtDate(startsAt)}, ${fmtTime(startsAt)}.`);
     revalidatePath('/bookings');
     return { ok: true };
   } catch (e) {
@@ -298,7 +323,7 @@ export async function complaintAction(form: FormData): Promise<Result<{ ref: str
     const type = String(form.get('type') ?? '').slice(0, 60);
     const text = String(form.get('text') ?? '').trim().slice(0, 3000);
     const bookingRefText = String(form.get('bookingRef') ?? '').trim().toUpperCase().slice(0, 20);
-    const contact = user ? user.phone : normalisePhone(String(form.get('contact') ?? ''));
+    const contact = user ? reachPhone(user) : normalisePhone(String(form.get('contact') ?? ''));
     if (!type) throw new Error('Choose a type.');
     if (text.length < 10) throw new Error('Please describe what happened.');
     if (!user && !isValidPkMobile(contact)) throw new Error('Enter a mobile number so we can reach you.');

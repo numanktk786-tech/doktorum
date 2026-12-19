@@ -3,9 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import type { BookingStatus } from '@prisma/client';
 import { db } from '@/lib/db';
-import { getUser } from '@/lib/auth';
+import { getUser, who } from '@/lib/auth';
+import { notifyUser, NOTIFY_FIELDS } from '@/lib/notify';
 import { audit } from '@/lib/audit';
-import { sendSms } from '@/lib/sms';
 import { myProvider } from '@/lib/provider';
 import { addDays, bookingRef, isDateString, nextStatus, parseBookingRef, pktDateOf, pktInstant, STATUS_LABEL, TERMINAL } from '@/lib/rules';
 import type { Result } from '../actions';
@@ -22,12 +22,11 @@ async function me() {
 /** A booking this provider is responsible for: their own consultation, or one they are assigned to. */
 async function myBooking(ref: string, providerId: string) {
   const number = parseBookingRef(ref);
-  const b = number ? await db.booking.findUnique({ where: { number }, include: { user: { select: { phone: true } } } }) : null;
+  const b = number ? await db.booking.findUnique({ where: { number }, include: { user: { select: NOTIFY_FIELDS } } }) : null;
   if (!b || (b.providerId !== providerId && b.assignedStaffId !== providerId)) throw new Error('Booking not found.');
   return b;
 }
 
-const sms = async (to: string, text: string) => { try { await sendSms(to, text); } catch (e) { console.error('SMS failed', e); } };
 
 /** Steps the operations and lab teams handle themselves. */
 const OFFICE_ONLY = ['ASSIGNED', 'RECEIVED_BY_LAB', 'PROCESSING', 'REPORT_READY', 'DELIVERED'];
@@ -44,7 +43,7 @@ export async function providerAdvanceAction(ref: string): Promise<Result> {
     if (!moved.count) throw new Error('This booking changed. Refresh and try again.');
     await db.bookingEvent.create({ data: { bookingId: b.id, status: next as BookingStatus, actor: provider.name } });
     await audit(user, 'Status changed by provider', 'Booking', bookingRef(b.number), `${STATUS_LABEL[b.status]} → ${STATUS_LABEL[next]}`);
-    if (['ON_THE_WAY', 'COMPLETED'].includes(next)) await sms(b.user.phone, `DOKTORUM: booking ${bookingRef(b.number)} is now ${STATUS_LABEL[next].toLowerCase()}.`);
+    if (['ON_THE_WAY', 'COMPLETED'].includes(next)) await notifyUser(b.user, `DOKTORUM: booking ${bookingRef(b.number)} is now ${STATUS_LABEL[next].toLowerCase()}.`);
     revalidatePath('/provider');
     return { ok: true };
   } catch (e) {

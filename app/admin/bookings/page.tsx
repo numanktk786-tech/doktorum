@@ -1,3 +1,5 @@
+import { reachPhone } from '@/lib/auth';
+import { NOTIFY_FIELDS } from '@/lib/notify';
 import { db } from '@/lib/db';
 import { advanceStatusAction, noShowAction } from '../actions';
 import { ActionButton } from '@/components/client';
@@ -14,7 +16,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
   const [bookings, staff] = await Promise.all([
     db.booking.findMany({
       where: { kind: { in: ['DOCTOR', 'NURSING'] }, ...(all ? {} : { status: { notIn: TERMINAL as never[] } }) },
-      orderBy: { startsAt: 'asc' }, take: 200, include: { provider: true, assignedStaff: true, lines: true, user: { select: { phone: true } } }
+      orderBy: { startsAt: 'asc' }, take: 200, include: { provider: true, assignedStaff: true, lines: true, user: { select: NOTIFY_FIELDS } }
     }),
     db.provider.findMany({ where: { verification: 'VERIFIED', type: { in: ['NURSE', 'LHV', 'CAREGIVER', 'PHYSIOTHERAPIST'] } }, orderBy: { name: 'asc' } })
   ]);
@@ -35,7 +37,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
                   <td><a href={`/bookings/${ref}`}>{ref}</a></td>
                   <td>{b.kind === 'DOCTOR' ? `${b.mode ? MODE_LABEL[b.mode] : ''} · ${b.provider?.name}` : b.lines[0]?.label}{b.notes && <><br /><span className="meta">Note: {b.notes}</span></>}</td>
                   <td>{fmtDate(b.startsAt)}<br />{b.windowEnd ? fmtWindow(b.startsAt, b.windowEnd) : fmtTime(b.startsAt)}</td>
-                  <td>{b.patientName}{b.area && <><br /><span className="meta">{b.area}, {b.address}</span></>}{!TERMINAL.includes(b.status) && <><br /><a className="wa" href={waLink(b.user.phone, confirmationMessage(b))} target="_blank" rel="noreferrer" title="Opens WhatsApp with a confirmation message">WhatsApp patient</a></>}</td>
+                  <td>{b.patientName}{b.area && <><br /><span className="meta">{b.area}, {b.address}</span></>}{!TERMINAL.includes(b.status) && reachPhone(b.user) && <><br /><a className="wa" href={waLink(reachPhone(b.user), confirmationMessage(b))} target="_blank" rel="noreferrer" title="Opens WhatsApp with a confirmation message">WhatsApp patient</a></>}</td>
                   <td><StatusBadge status={b.status} /></td>
                   <td>{needsStaff ? <AssignStaff refId={ref} staff={staff.filter(s => !b.area || s.areas.includes(b.area))} current={b.assignedStaffId} /> : b.assignedStaff?.name ?? '—'}</td>
                   <td className="row">

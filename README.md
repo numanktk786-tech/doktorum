@@ -49,7 +49,7 @@ npm run dev                        # http://localhost:3000
 Log in with any Pakistani mobile number (03XXXXXXXXX).
 - With `SMS_PROVIDER="console"`, the code is printed in the terminal running the server.
 - In development you can set `OTP_DEV_ECHO="true"` to show it on screen; this is ignored in production.
-- To reach `/admin`, put your number in `ADMIN_PHONES` before logging in.
+- To reach `/admin`, put your number in `ADMIN_PHONES` (or your email in `ADMIN_EMAILS`) before logging in.
 
 Checks:
 
@@ -66,6 +66,8 @@ npm run build
 | `DATABASE_URL` | PostgreSQL connection string. |
 | `AUTH_SECRET` | Long random string for hashing login codes and sessions: `openssl rand -hex 32`. |
 | `ADMIN_PHONES` | Comma-separated numbers that become Admin when they log in. Admins can then give other staff roles in Settings. |
+| `ADMIN_EMAILS` | Comma-separated emails that become Admin when they log in by email. |
+| `EMAIL_USER`, `EMAIL_APP_PASSWORD` | Gmail address and Google app password for email login codes. Optional: `EMAIL_FROM_NAME` (default DOKTORUM), `EMAIL_SMTP_HOST` / `EMAIL_SMTP_PORT` for another mail server. |
 | `SMS_PROVIDER` | `console` (log codes), `twilio`, or `http` (a generic gateway). |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Twilio keys, from the Twilio Console. `TWILIO_FROM` is your Twilio number, an approved sender ID, or a Messaging Service SID (`MG…`). |
 | `SMS_API_URL`, `SMS_API_KEY`, `SMS_SENDER_ID` | Gateway settings for `http`. |
@@ -127,6 +129,22 @@ The WhatsApp number defaults to 0345 9804593. Change or clear it in **Admin → 
 These are click-to-chat links (`wa.me`) and need no API keys. Sending WhatsApp messages automatically, without a person pressing Send, needs the WhatsApp Business API (for example through Twilio) with templates approved by Meta.
 
 Staff will find a plain-language guide at **Admin → How to use**.
+
+## Email login
+
+The login page offers **Mobile** or **Email**. Both send a 6-digit code that expires in 5 minutes.
+
+- Email accounts are separate from mobile accounts. A new email user also gives a mobile number for booking updates. That number is **not verified**, so it never links them to a doctor profile or grants admin rights.
+- Admin by email comes only from `ADMIN_EMAILS`. Doctors can log in by email once an admin adds their email to their profile (**Admin → Providers → Edit**).
+- People who log in by email get booking updates by email as well as SMS.
+
+**Setting up Gmail:**
+1. On the Gmail account, turn on **2-Step Verification** (myaccount.google.com → Security).
+2. Open **myaccount.google.com/apppasswords**, create an app password named DOKTORUM, and copy the 16 characters.
+3. In Vercel, add `EMAIL_USER` (the Gmail address) and `EMAIL_APP_PASSWORD` (the 16 characters), then redeploy.
+4. Use **Admin → Services and settings → Send me a test email**.
+
+Gmail sends up to about 500 emails a day. Ask people to check their spam folder the first time.
 
 ## Connecting real services
 

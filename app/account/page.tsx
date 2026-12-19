@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
-import { addFamilyAction, removeFamilyAction, setConsentAction } from '@/app/actions';
+import { loginId, requireUser } from '@/lib/auth';
+import { addFamilyAction, removeFamilyAction, setConsentAction, setContactPhoneAction } from '@/app/actions';
 import { ActionButton, ActionForm } from '@/components/client';
 import { PageHead } from '@/components/ui';
 import { fmtDateTime } from '@/lib/rules';
@@ -21,10 +21,20 @@ export default async function Account() {
   ];
   return (
     <>
-      <PageHead title="Account" lead={`${user.name || 'Your account'} · ${user.phone}`} />
+      <PageHead title="Account" lead={`${user.name || 'Your account'} · ${loginId(user)}`} />
       <section className="band">
         <div className="wrap" style={{ maxWidth: 820 }}>
-          <h2>Family members</h2>
+          {!user.phone && (
+            <>
+              <h2>Mobile number for booking updates</h2>
+              <p className="meta">You log in with your email. We text booking updates to this number, and our team may call it about your visits.</p>
+              <ActionForm action={setContactPhoneAction} className="inline" done="Saved.">
+                <input name="contactPhone" required defaultValue={user.contactPhone ?? ''} placeholder="03XXXXXXXXX" aria-label="Mobile number" inputMode="numeric" />
+                <button type="submit" className="small">Save</button>
+              </ActionForm>
+            </>
+          )}
+          <h2 style={user.phone ? undefined : { marginTop: 40 }}>Family members</h2>
           <p className="meta">Add relatives so you can book for them.</p>
           <ul>
             {family.length === 0 && <li className="meta">None added.</li>}

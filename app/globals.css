@@ -191,3 +191,6 @@ footer .contact a{display:block}
 .wa-qr { margin: 16px 0 0; display: flex; gap: 14px; align-items: center; }
 .wa-qr img { border: 1px solid var(--line, #dde5e3); border-radius: 10px; padding: 6px; background: #fff; flex: none; }
 @media (max-width: 700px) { .wa-qr { display: none; } }
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1.5px solid var(--line);border-radius:14px;background:var(--pale);margin-bottom:6px}
+.seg button{min-height:42px;background:transparent;color:var(--ink);border:0;border-radius:10px;font-weight:700;box-shadow:none}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}

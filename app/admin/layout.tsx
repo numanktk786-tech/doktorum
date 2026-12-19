@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { requireUser, STAFF_ROLES } from '@/lib/auth';
+import { requireUser, STAFF_ROLES, who } from '@/lib/auth';
 import { PageHead } from '@/components/ui';
 import { AdminNav } from './AdminNav';
 
@@ -15,7 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   links.push(['/admin/guide', 'How to use']);
   return (
     <>
-      <PageHead title="Operations" lead={`Signed in as ${user.name || user.phone} · ${user.role.toLowerCase()}`} />
+      <PageHead title="Operations" lead={`Signed in as ${who(user)} · ${user.role.toLowerCase()}`} />
       <section className="band"><div className="wrap"><AdminNav links={links} />{children}</div></section>
     </>
   );

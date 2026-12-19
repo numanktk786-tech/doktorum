@@ -3,11 +3,13 @@
 import { revalidatePath } from 'next/cache';
 import type { BookingStatus, ConsultMode, ProviderType, Role } from '@prisma/client';
 import { db } from '@/lib/db';
-import { requireRole } from '@/lib/auth';
+import { requireRole, reachPhone, who } from '@/lib/auth';
+import { notifyUser, smsQuietly } from '@/lib/notify';
+import { isValidEmail, normaliseEmail, sendEmail } from '@/lib/email';
 import { audit } from '@/lib/audit';
 import { sendSms } from '@/lib/sms';
 import { DEFAULTS, type SettingKey } from '@/lib/settings';
-import { complaintRef, isDateString, isValidPkMobile, nextStatus, normalisePhone, parseBookingRef, pktInstant, STATUS_LABEL, TERMINAL } from '@/lib/rules';
+import { complaintRef, isDateString, pktDateOf, isValidPkMobile, nextStatus, normalisePhone, parseBookingRef, pktInstant, STATUS_LABEL, TERMINAL } from '@/lib/rules';
 import type { Result } from '../actions';
 import { AREAS, seedBase } from '@/prisma/base';
 import { importSaeed } from '@/prisma/partners/saeed';
@@ -19,14 +21,6 @@ async function findBooking(ref: string) {
   const b = number ? await db.booking.findUnique({ where: { number }, include: { user: true } }) : null;
   if (!b) throw new Error('Booking not found.');
   return b;
-}
-
-async function smsQuietly(phone: string, text: string) {
-  try {
-    await sendSms(phone, text);
-  } catch (e) {
-    console.error('SMS failed', e);
-  }
 }
 
 const STAFF_FOR: Record<string, ProviderType[]> = {
@@ -46,10 +40,10 @@ export async function assignStaffAction(ref: string, staffId: string): Promise<R
     if (b.area && !staff.areas.includes(b.area)) throw new Error(`${staff.name} does not cover sector ${b.area}.`);
     await db.booking.update({
       where: { id: b.id },
-      data: { assignedStaffId: staff.id, status: 'ASSIGNED', events: { create: { status: 'ASSIGNED', actor: actor.name || actor.phone, note: staff.name } } }
+      data: { assignedStaffId: staff.id, status: 'ASSIGNED', events: { create: { status: 'ASSIGNED', actor: who(actor), note: staff.name } } }
     });
     await audit(actor, 'Staff assigned', 'Booking', ref, staff.name);
-    await smsQuietly(b.user.phone, `DOKTORUM: ${staff.name} will visit for booking ${ref}.`);
+    await notifyUser(b.user, `DOKTORUM: ${staff.name} will visit for booking ${ref}.`);
     revalidatePath('/admin', 'layout');
     return { ok: true };
   } catch (e) {
@@ -66,9 +60,9 @@ export async function advanceStatusAction(ref: string): Promise<Result> {
     if (next !== 'CONFIRMED' && b.kind !== 'DOCTOR' && !b.assignedStaffId) throw new Error('Assign staff first.');
     const moved = await db.booking.updateMany({ where: { id: b.id, status: b.status }, data: { status: next as BookingStatus } });
     if (!moved.count) throw new Error('This booking changed. Refresh and try again.');
-    await db.bookingEvent.create({ data: { bookingId: b.id, status: next as BookingStatus, actor: actor.name || actor.phone } });
+    await db.bookingEvent.create({ data: { bookingId: b.id, status: next as BookingStatus, actor: who(actor) } });
     await audit(actor, 'Status changed', 'Booking', ref, `${STATUS_LABEL[b.status]} → ${STATUS_LABEL[next]}`);
-    if (['ON_THE_WAY', 'COMPLETED', 'DELIVERED'].includes(next)) await smsQuietly(b.user.phone, `DOKTORUM: booking ${ref} is now ${STATUS_LABEL[next].toLowerCase()}.`);
+    if (['ON_THE_WAY', 'COMPLETED', 'DELIVERED'].includes(next)) await notifyUser(b.user, `DOKTORUM: booking ${ref} is now ${STATUS_LABEL[next].toLowerCase()}.`);
     revalidatePath('/admin', 'layout');
     return { ok: true };
   } catch (e) {
@@ -83,7 +77,7 @@ export async function noShowAction(ref: string): Promise<Result> {
     if (TERMINAL.includes(b.status)) throw new Error('This booking is already closed.');
     await db.$transaction([
       db.slotClaim.deleteMany({ where: { bookingId: b.id } }),
-      db.booking.update({ where: { id: b.id }, data: { status: 'NO_SHOW', events: { create: { status: 'NO_SHOW', actor: actor.name || actor.phone } } } })
+      db.booking.update({ where: { id: b.id }, data: { status: 'NO_SHOW', events: { create: { status: 'NO_SHOW', actor: who(actor) } } } })
     ]);
     await audit(actor, 'Marked no-show', 'Booking', ref);
     revalidatePath('/admin', 'layout');
@@ -106,11 +100,11 @@ export async function approveReportAction(form: FormData): Promise<Result> {
     const b = await findBooking(ref);
     if (b.kind !== 'LAB' || b.status !== 'PROCESSING') throw new Error('A report can be released only for a lab sample in processing.');
     await db.$transaction([
-      db.report.create({ data: { bookingId: b.id, reviewerName, reviewerRegistration, summary, approvedBy: actor.name || actor.phone } }),
-      db.booking.update({ where: { id: b.id }, data: { status: 'REPORT_READY', events: { create: { status: 'REPORT_READY', actor: actor.name || actor.phone, note: `Approved by ${reviewerName}` } } } })
+      db.report.create({ data: { bookingId: b.id, reviewerName, reviewerRegistration, summary, approvedBy: who(actor) } }),
+      db.booking.update({ where: { id: b.id }, data: { status: 'REPORT_READY', events: { create: { status: 'REPORT_READY', actor: who(actor), note: `Approved by ${reviewerName}` } } } })
     ]);
     await audit(actor, 'Report approved and released', 'Booking', ref, `Reviewer ${reviewerName} (${reviewerRegistration})`);
-    await smsQuietly(b.user.phone, `DOKTORUM: your lab report for ${ref} is ready in your account.`);
+    await notifyUser(b.user, `DOKTORUM: your lab report for ${ref} is ready in your account.`);
     revalidatePath('/admin', 'layout');
     return { ok: true };
   } catch (e) {
@@ -142,7 +136,7 @@ export async function markRefundedAction(ref: string): Promise<Result> {
     if (b.payStatus !== 'REFUND_PENDING') throw new Error('No refund is pending for this booking.');
     await db.booking.update({ where: { id: b.id }, data: { payStatus: 'REFUNDED' } });
     await audit(actor, 'Refund paid', 'Booking', ref, `Rs ${b.refundAmount ?? 0}`);
-    await smsQuietly(b.user.phone, `DOKTORUM: your refund of Rs ${b.refundAmount ?? 0} for ${ref} has been sent.`);
+    await notifyUser(b.user, `DOKTORUM: your refund of Rs ${b.refundAmount ?? 0} for ${ref} has been sent.`);
     revalidatePath('/admin', 'layout');
     return { ok: true };
   } catch (e) {
@@ -168,7 +162,7 @@ export async function reviewProviderAction(id: string, decision: 'VERIFIED' | 'R
       if (p.registrationValidUntil && p.registrationValidUntil < new Date()) throw new Error('The registration has expired.');
       if (note.trim().length < 5) throw new Error('Record what you checked (for example the PM&DC lookup and documents seen).');
     }
-    await db.provider.update({ where: { id }, data: { verification: decision, verifiedAt: new Date(), verifiedBy: actor.name || actor.phone, reviewNote: note.trim().slice(0, 500) || null } });
+    await db.provider.update({ where: { id }, data: { verification: decision, verifiedAt: new Date(), verifiedBy: who(actor), reviewNote: note.trim().slice(0, 500) || null } });
     await audit(actor, decision === 'VERIFIED' ? 'Provider verified' : 'Provider rejected', 'Provider', id, `${p.name} (${p.type}). ${note.trim()}`);
     await smsQuietly(p.phone, decision === 'VERIFIED' ? 'DOKTORUM: your profile is verified and now live.' : 'DOKTORUM: we could not verify your application. Our team will contact you.');
     revalidatePath('/admin', 'layout');
@@ -208,7 +202,7 @@ export async function complaintResolveAction(id: string, resolution: string): Pr
 export async function toggleServiceAction(kind: 'DOCTOR' | 'NURSING' | 'LAB', bookable: boolean): Promise<Result> {
   try {
     const actor = await requireRole(['ADMIN']);
-    await db.serviceSetting.upsert({ where: { kind }, update: { bookable, updatedBy: actor.name || actor.phone }, create: { kind, bookable, updatedBy: actor.name || actor.phone } });
+    await db.serviceSetting.upsert({ where: { kind }, update: { bookable, updatedBy: who(actor) }, create: { kind, bookable, updatedBy: who(actor) } });
     await audit(actor, bookable ? 'Service made bookable' : 'Service paused', 'ServiceSetting', kind);
     revalidatePath('/', 'layout');
     return { ok: true };
@@ -257,15 +251,24 @@ export async function saveCatalogItemAction(form: FormData): Promise<Result> {
 export async function setRoleAction(form: FormData): Promise<Result> {
   try {
     const actor = await requireRole(['ADMIN']);
-    const phone = normalisePhone(String(form.get('phone') ?? ''));
+    const raw = String(form.get('login') ?? form.get('phone') ?? '').trim();
     const role = String(form.get('role') ?? '') as Role;
-    if (!isValidPkMobile(phone)) throw new Error('Enter a mobile number like 03001234567.');
+    let where: { phone: string } | { email: string };
+    if (raw.includes('@')) {
+      const email = normaliseEmail(raw);
+      if (!isValidEmail(email)) throw new Error('Enter an email address like name@gmail.com.');
+      where = { email };
+    } else {
+      const phone = normalisePhone(raw);
+      if (!isValidPkMobile(phone)) throw new Error('Enter a mobile number like 03001234567, or an email address.');
+      where = { phone };
+    }
     if (!['PATIENT', 'PROVIDER', 'DISPATCHER', 'FINANCE', 'ADMIN'].includes(role)) throw new Error('Choose a role.');
-    if (phone === actor.phone && role !== 'ADMIN') throw new Error('You cannot remove your own admin role.');
-    const u = await db.user.findUnique({ where: { phone } });
-    if (!u) throw new Error('That person must log in once before a role can be given.');
-    await db.user.update({ where: { phone }, data: { role } });
-    await audit(actor, 'Role changed', 'User', u.id, `${phone} → ${role}`);
+    const u = await db.user.findUnique({ where });
+    if (!u) throw new Error('That person must log in once (with this mobile number or email) before a role can be given.');
+    if (u.id === actor.id && role !== 'ADMIN') throw new Error('You cannot remove your own admin role.');
+    await db.user.update({ where: { id: u.id }, data: { role } });
+    await audit(actor, 'Role changed', 'User', u.id, `${'phone' in where ? where.phone : where.email} → ${role}`);
     revalidatePath('/admin', 'layout');
     return { ok: true };
   } catch (e) {
@@ -284,6 +287,8 @@ export async function updateProviderAction(id: string, form: FormData): Promise<
     const text = (k: string, max: number) => String(form.get(k) ?? '').trim().slice(0, max);
     const phone = normalisePhone(text('phone', 20));
     if (!isValidPkMobile(phone)) throw new Error('Enter a valid mobile number (03XXXXXXXXX).');
+    const email = normaliseEmail(text('email', 254));
+    if (email && !isValidEmail(email)) throw new Error('Enter a valid email address, or leave it empty.');
     const name = text('name', 80);
     if (name.length < 3) throw new Error('Enter the name.');
     const modes = form.getAll('modes').map(String).filter((m): m is ConsultMode => ['CLINIC', 'HOME', 'REMOTE'].includes(m));
@@ -304,12 +309,13 @@ export async function updateProviderAction(id: string, form: FormData): Promise<
     const regDate = text('registrationValidUntil', 10);
     if (regDate && !isDateString(regDate)) throw new Error('Enter a valid registration date.');
     const regUntil = regDate ? pktInstant(regDate, 23, 59) : null;
-    const regChanged = regNo !== p.registrationNo || (regUntil?.getTime() ?? null) !== (p.registrationValidUntil?.getTime() ?? null);
+    // Compared by calendar day (PKT), so re-saving the form without touching the date never counts as a change.
+    const regChanged = regNo !== p.registrationNo || (regDate || null) !== (p.registrationValidUntil ? pktDateOf(p.registrationValidUntil) : null);
 
     await db.provider.update({
       where: { id },
       data: {
-        name, phone,
+        name, phone, email: email || null,
         specialty: text('specialty', 60) || null,
         qualifications: text('qualifications', 200),
         yearsExperience: Math.max(0, Math.min(70, int(form.get('yearsExperience')) ?? 0)),
@@ -367,7 +373,9 @@ export async function setupDataAction(what: 'base' | 'saeed'): Promise<Result> {
 export async function sendTestSmsAction(): Promise<Result> {
   try {
     const actor = await requireRole(['ADMIN']);
-    await sendSms(actor.phone, 'DOKTORUM: test message. Your SMS settings work.');
+    const to = reachPhone(actor);
+    if (!to) throw new Error('Your account has no mobile number to text. Log in once with your mobile number to test SMS.');
+    await sendSms(to, 'DOKTORUM: test message. Your SMS settings work.');
     await audit(actor, 'Test SMS sent', 'Setting', null, process.env.SMS_PROVIDER || 'console');
     return { ok: true };
   } catch (e) {
@@ -390,6 +398,20 @@ export async function saveContactAction(form: FormData): Promise<Result> {
     }
     await audit(actor, 'Contact numbers updated', 'Setting', null, changes.join(', '));
     revalidatePath('/', 'layout');
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Sends a test email to the admin (or to the Gmail account itself) to confirm the email settings. */
+export async function sendTestEmailAction(): Promise<Result> {
+  try {
+    const actor = await requireRole(['ADMIN']);
+    const to = actor.email || process.env.EMAIL_USER;
+    if (!to) throw new Error('Set EMAIL_USER in Vercel first.');
+    await sendEmail(to, 'DOKTORUM test email', 'This is a test message. Your email settings work, so email login codes will arrive.');
+    await audit(actor, 'Test email sent', 'Setting', null, to);
     return { ok: true };
   } catch (e) {
     return fail(e);

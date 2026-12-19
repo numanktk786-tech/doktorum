@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
-import { saveCatalogItemAction, saveContactAction, saveSettingsAction, sendTestSmsAction, setRoleAction, toggleServiceAction } from '../actions';
+import { saveCatalogItemAction, saveContactAction, saveSettingsAction, sendTestSmsAction, sendTestEmailAction, setRoleAction, toggleServiceAction } from '../actions';
 import { getContact } from '@/lib/contact';
+import { emailConfigured } from '@/lib/email';
 import { ActionButton, ActionForm } from '@/components/client';
 import { bookableKinds, getSettings } from '@/lib/settings';
 import { pageRole } from '../guard';
@@ -50,6 +51,13 @@ export default async function AdminSettings() {
             </div>
           );
         })()}
+        <div className="opt between" style={{ cursor: 'default' }}>
+          <span>
+            {emailConfigured() ? `Email login codes are sent from ${process.env.EMAIL_USER}` : 'Email not set up: email login codes go to the server log'}
+            <small>{emailConfigured() ? 'People who log in by email also get booking updates by email.' : 'Add EMAIL_USER and EMAIL_APP_PASSWORD in Vercel, then redeploy.'}</small>
+          </span>
+          <ActionButton className="small ghost" run={sendTestEmailAction} done="Sent. Check your inbox and spam folder.">Send me a test email</ActionButton>
+        </div>
       </section>
       <section>
         <h2>Fees and policy</h2>
@@ -86,13 +94,13 @@ export default async function AdminSettings() {
       </section>
       <section>
         <h2>Staff roles</h2>
-        <p className="meta">The person must log in once first. Dispatchers manage bookings and complaints; finance staff see payments only.</p>
+        <p className="meta">The person must log in once first, with their mobile number or email. Then enter that same number or email here. Dispatchers manage bookings and complaints; finance staff see payments only.</p>
         <ActionForm action={setRoleAction} className="inline" done="Role updated.">
-          <input name="phone" required placeholder="03XXXXXXXXX" aria-label="Mobile number" inputMode="numeric" />
+          <input name="login" required placeholder="03XXXXXXXXX or name@gmail.com" aria-label="Mobile number or email" autoCapitalize="none" />
           <select name="role" aria-label="Role" defaultValue="DISPATCHER">{['PATIENT', 'PROVIDER', 'DISPATCHER', 'FINANCE', 'ADMIN'].map(r => <option key={r} value={r}>{r.toLowerCase()}</option>)}</select>
           <button type="submit" className="small">Set role</button>
         </ActionForm>
-        <ul>{staff.map(u => <li key={u.id}>{u.name || 'Unnamed'} · {u.phone} · {u.role.toLowerCase()}</li>)}</ul>
+        <ul>{staff.map(u => <li key={u.id}>{u.name || 'Unnamed'} · {u.phone || u.email} · {u.role.toLowerCase()}</li>)}</ul>
       </section>
     </div>
   );

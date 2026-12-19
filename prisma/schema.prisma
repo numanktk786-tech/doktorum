@@ -88,7 +88,12 @@ enum ConsentType {
 
 model User {
   id         String         @id @default(cuid())
-  phone      String         @unique
+  /// Verified by an SMS code. Empty for people who log in by email.
+  phone        String?        @unique
+  /// Verified by an email code. Stored in lower case.
+  email        String?        @unique
+  /// Mobile number an email user gave for booking updates. Not verified, so it never grants access.
+  contactPhone String?
   name       String?
   role       Role           @default(PATIENT)
   createdAt  DateTime       @default(now())
@@ -112,14 +117,15 @@ model Session {
 
 model OtpCode {
   id         String    @id @default(cuid())
-  phone      String
+  /// The mobile number or email address the code was sent to.
+  target     String
   codeHash   String
   attempts   Int       @default(0)
   expiresAt  DateTime
   consumedAt DateTime?
   createdAt  DateTime  @default(now())
 
-  @@index([phone, createdAt])
+  @@index([target, createdAt])
 }
 
 model FamilyMember {
@@ -153,6 +159,8 @@ model Provider {
   type                   ProviderType
   name                   String
   phone                  String
+  /// Lets the clinician open their dashboard by email login.
+  email                  String?
   cnic                   String?
   specialty              String?
   qualifications         String

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import type { Role } from '@prisma/client';
 import { db } from './db';
 import { sendSms } from './sms';
+import { sendEmail } from './email';
 
 const COOKIE = 'dk_session';
 const SESSION_DAYS = 30;
@@ -12,7 +13,21 @@ const OTP_MINUTES = 5;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_MAX_PER_HOUR = 5;
 
-export type CurrentUser = { id: string; phone: string; name: string | null; role: Role };
+export type CurrentUser = { id: string; phone: string | null; email: string | null; contactPhone: string | null; name: string | null; role: Role };
+
+/** A login code goes to a verified mobile number or a verified email address. */
+export type LoginTarget = { kind: 'phone'; value: string } | { kind: 'email'; value: string };
+
+/** How staff screens and audit logs name a person. */
+export const who = (u: { name: string | null; phone: string | null; email?: string | null }) => u.name || u.phone || u.email || 'Unknown';
+/** The account's login (mobile number or email). */
+export const loginId = (u: { phone: string | null; email?: string | null }) => u.phone || u.email || '';
+/** The number to text booking updates to: the verified mobile, else the one an email user gave. */
+export const reachPhone = (u: { phone: string | null; contactPhone?: string | null }) => u.phone || u.contactPhone || '';
+
+const listEnv = (name: string, lower = false) =>
+  (process.env[name] || '').split(',').map(s => (lower ? s.trim().toLowerCase() : s.trim())).filter(Boolean);
+const toUser = (u: CurrentUser): CurrentUser => ({ id: u.id, phone: u.phone, email: u.email, contactPhone: u.contactPhone, name: u.name, role: u.role });
 
 function secret() {
   const s = process.env.AUTH_SECRET;
@@ -21,43 +36,56 @@ function secret() {
 }
 const hash = (value: string) => createHash('sha256').update(`${secret()}:${value}`).digest('hex');
 
-export async function requestOtp(phone: string): Promise<{ devCode?: string }> {
-  const recent = await db.otpCode.count({ where: { phone, createdAt: { gt: new Date(Date.now() - 3600_000) } } });
+export async function requestOtp(to: LoginTarget): Promise<{ devCode?: string }> {
+  const target = to.value;
+  const recent = await db.otpCode.count({ where: { target, createdAt: { gt: new Date(Date.now() - 3600_000) } } });
   if (recent >= OTP_MAX_PER_HOUR) throw new Error('Too many codes requested. Please try again in an hour.');
   const code = String(randomInt(100000, 1000000));
-  await db.otpCode.create({ data: { phone, codeHash: hash(`${phone}:${code}`), expiresAt: new Date(Date.now() + OTP_MINUTES * 60_000) } });
+  await db.otpCode.create({ data: { target, codeHash: hash(`${target}:${code}`), expiresAt: new Date(Date.now() + OTP_MINUTES * 60_000) } });
   try {
-    await sendSms(phone, `Your DOKTORUM code is ${code}. It expires in ${OTP_MINUTES} minutes. Do not share it.`);
+    if (to.kind === 'phone') await sendSms(target, `Your DOKTORUM code is ${code}. It expires in ${OTP_MINUTES} minutes. Do not share it.`);
+    else await sendEmail(target, `Your DOKTORUM code is ${code}`,
+      `Your DOKTORUM login code is ${code}.\n\nIt expires in ${OTP_MINUTES} minutes. Do not share it with anyone, including DOKTORUM staff.\n\nIf you did not try to log in, you can ignore this email.`);
   } catch (e) {
-    console.error('Login code SMS failed', e);
-    throw new Error('We could not send the code just now. Check the number and try again in a minute.');
+    console.error('Login code delivery failed', e);
+    throw new Error(to.kind === 'phone'
+      ? 'We could not send the code just now. Check the number and try again in a minute.'
+      : 'We could not send the code just now. Check the email address and try again in a minute.');
   }
   return process.env.OTP_DEV_ECHO === 'true' && process.env.NODE_ENV !== 'production' ? { devCode: code } : {};
 }
 
-export async function verifyOtp(phone: string, code: string, name: string): Promise<CurrentUser> {
+export async function verifyOtp(to: LoginTarget, code: string, name: string, contactPhone = ''): Promise<CurrentUser> {
+  const target = to.value;
   const otp = await db.otpCode.findFirst({
-    where: { phone, consumedAt: null, expiresAt: { gt: new Date() } },
+    where: { target, consumedAt: null, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: 'desc' }
   });
   if (!otp || otp.attempts >= OTP_MAX_ATTEMPTS) throw new Error('That code has expired. Request a new one.');
   const a = Buffer.from(otp.codeHash, 'hex');
-  const b = Buffer.from(hash(`${phone}:${code}`), 'hex');
+  const b = Buffer.from(hash(`${target}:${code}`), 'hex');
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
     await db.otpCode.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
     throw new Error('That code is not correct.');
   }
-  await db.otpCode.update({ where: { id: otp.id }, data: { consumedAt: new Date() } });
 
-  const admins = (process.env.ADMIN_PHONES || '').split(',').map(s => s.trim()).filter(Boolean);
-  const existing = await db.user.findUnique({ where: { phone } });
+  // Admin rights come only from a verified login: ADMIN_PHONES for mobile, ADMIN_EMAILS for email.
+  const isAdmin = to.kind === 'phone' ? listEnv('ADMIN_PHONES').includes(target) : listEnv('ADMIN_EMAILS', true).includes(target);
+  const where = to.kind === 'phone' ? { phone: target } : { email: target };
+  const existing = await db.user.findUnique({ where });
+  if (!existing && to.kind === 'email' && !contactPhone) {
+    // Keep the code usable so the person can add their number and try again.
+    throw new Error('Enter your mobile number so we can send you booking updates.');
+  }
+  await db.otpCode.update({ where: { id: otp.id }, data: { consumedAt: new Date() } });
   const user = existing
-    ? await db.user.update({ where: { phone }, data: { name: name || existing.name, ...(admins.includes(phone) ? { role: 'ADMIN' } : {}) } })
+    ? await db.user.update({ where, data: { name: name || existing.name, ...(isAdmin ? { role: 'ADMIN' } : {}) } })
     : await db.user.create({
         data: {
-          phone,
+          ...where,
+          ...(to.kind === 'email' ? { contactPhone } : {}),
           name: name || null,
-          role: admins.includes(phone) ? 'ADMIN' : 'PATIENT',
+          role: isAdmin ? 'ADMIN' : 'PATIENT',
           consents: { create: [{ type: 'SMS_UPDATES', granted: true }] }
         }
       });
@@ -72,7 +100,7 @@ export async function verifyOtp(phone: string, code: string, name: string): Prom
     path: '/',
     expires: expiresAt
   });
-  return { id: user.id, phone: user.phone, name: user.name, role: user.role };
+  return toUser(user);
 }
 
 export async function getUser(): Promise<CurrentUser | null> {
@@ -80,7 +108,7 @@ export async function getUser(): Promise<CurrentUser | null> {
   if (!token) return null;
   const s = await db.session.findUnique({ where: { tokenHash: hash(token) }, include: { user: true } });
   if (!s || s.expiresAt < new Date()) return null;
-  return { id: s.user.id, phone: s.user.phone, name: s.user.name, role: s.user.role };
+  return toUser(s.user);
 }
 
 export async function logout() {

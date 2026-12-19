@@ -1,3 +1,5 @@
+import { reachPhone } from '@/lib/auth';
+import { NOTIFY_FIELDS } from '@/lib/notify';
 import { db } from '@/lib/db';
 import { advanceStatusAction, approveReportAction } from '../actions';
 import { ActionButton, ActionForm } from '@/components/client';
@@ -10,7 +12,7 @@ import { pageRole } from '../guard';
 export default async function AdminLab() {
   const user = await pageRole(['ADMIN', 'DISPATCHER'], '/admin/lab');
   const [bookings, staff] = await Promise.all([
-    db.booking.findMany({ where: { kind: 'LAB', status: { notIn: ['DELIVERED', 'CANCELLED', 'NO_SHOW'] } }, orderBy: { startsAt: 'asc' }, take: 200, include: { lines: true, assignedStaff: true, user: { select: { phone: true } } } }),
+    db.booking.findMany({ where: { kind: 'LAB', status: { notIn: ['DELIVERED', 'CANCELLED', 'NO_SHOW'] } }, orderBy: { startsAt: 'asc' }, take: 200, include: { lines: true, assignedStaff: true, user: { select: NOTIFY_FIELDS } } }),
     db.provider.findMany({ where: { verification: 'VERIFIED', type: { in: ['PHLEBOTOMIST', 'LAB_TECHNICIAN'] } }, orderBy: { name: 'asc' } })
   ]);
   return (
@@ -29,7 +31,7 @@ export default async function AdminLab() {
                   <td>{ref}</td>
                   <td>{b.lines.filter(l => l.catalogItemId).map(l => l.label).join(', ')}</td>
                   <td>{fmtDate(b.startsAt)}, {fmtWindow(b.startsAt, b.windowEnd)}<br /><span className="meta">{b.area}, {b.address}</span></td>
-                  <td>{b.patientName}{!TERMINAL.includes(b.status) && <><br /><a className="wa" href={waLink(b.user.phone, confirmationMessage(b))} target="_blank" rel="noreferrer" title="Opens WhatsApp with a confirmation message">WhatsApp patient</a></>}</td>
+                  <td>{b.patientName}{!TERMINAL.includes(b.status) && reachPhone(b.user) && <><br /><a className="wa" href={waLink(reachPhone(b.user), confirmationMessage(b))} target="_blank" rel="noreferrer" title="Opens WhatsApp with a confirmation message">WhatsApp patient</a></>}</td>
                   <td><StatusBadge status={b.status} />{b.assignedStaff && <><br /><span className="meta">{b.assignedStaff.name}</span></>}</td>
                   <td>
                     {(b.status === 'CONFIRMED' || b.status === 'ASSIGNED') && <AssignStaff refId={ref} staff={staff.filter(s => !b.area || s.areas.includes(b.area))} current={b.assignedStaffId} />}
