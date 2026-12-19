@@ -35,6 +35,8 @@ enum ProviderType {
   LAB_TECHNICIAN
   PHLEBOTOMIST
   CAREGIVER
+  HOMEOPATH
+  PSYCHOLOGIST
 }
 
 enum VerificationState {
@@ -171,12 +173,18 @@ model Provider {
   startHour              Int               @default(17)
   endHour                Int               @default(21)
   slotMinutes            Int               @default(30)
+  hospitalId             String?
+  hospital               Hospital?         @relation(fields: [hospitalId], references: [id])
+  bio                    String?
+  timingsNote            String?
+  sourceUrl              String?
   createdAt              DateTime          @default(now())
   bookings               Booking[]         @relation("BookedProvider")
   assignments            Booking[]         @relation("AssignedStaff")
   slotClaims             SlotClaim[]
 
   @@index([type, verification])
+  @@index([hospitalId])
 }
 
 model CatalogItem {
@@ -315,4 +323,36 @@ model AuditLog {
   detail   String?
 
   @@index([at])
+}
+
+/// A hospital whose doctors practise through DOKTORUM. Its public page, badge and filter
+/// appear only once an admin switches `partner` on (after the agreement is signed).
+model Hospital {
+  id               String            @id @default(cuid())
+  slug             String            @unique
+  name             String
+  tagline          String?
+  about            String
+  phone            String
+  appointmentPhone String?
+  email            String?
+  website          String?
+  hours            String
+  branches         String[]
+  partner          Boolean           @default(false)
+  partnerSince     DateTime?
+  createdAt        DateTime          @default(now())
+  services         HospitalService[]
+  providers        Provider[]
+}
+
+model HospitalService {
+  id          String   @id @default(cuid())
+  hospitalId  String
+  hospital    Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  name        String
+  description String
+  sortOrder   Int      @default(0)
+
+  @@index([hospitalId])
 }

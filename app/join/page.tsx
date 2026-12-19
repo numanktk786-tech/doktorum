@@ -8,7 +8,7 @@ import { MODE_LABEL } from '@/lib/rules';
 export const metadata = { title: 'Join as a provider' };
 export const dynamic = 'force-dynamic';
 
-const TYPES: [string, string][] = [['DOCTOR', 'Doctor'], ['NURSE', 'Nurse'], ['LHV', 'Lady health visitor (LHV)'], ['PHYSIOTHERAPIST', 'Physiotherapist'], ['LAB_TECHNICIAN', 'Lab technician'], ['PHLEBOTOMIST', 'Phlebotomist'], ['CAREGIVER', 'Caregiver']];
+const TYPES: [string, string][] = [['DOCTOR', 'Doctor'], ['NURSE', 'Nurse'], ['LHV', 'Lady health visitor (LHV)'], ['PHYSIOTHERAPIST', 'Physiotherapist'], ['LAB_TECHNICIAN', 'Lab technician'], ['PHLEBOTOMIST', 'Phlebotomist'], ['CAREGIVER', 'Caregiver'], ['HOMEOPATH', 'Homeopath'], ['PSYCHOLOGIST', 'Psychologist']];
 
 export default async function Join() {
   const areas = await db.area.findMany({ where: { active: true }, orderBy: { code: 'asc' } });

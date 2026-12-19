@@ -1,13 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import type { BookingStatus, ProviderType, Role } from '@prisma/client';
+import type { BookingStatus, ConsultMode, ProviderType, Role } from '@prisma/client';
 import { db } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { audit } from '@/lib/audit';
 import { sendSms } from '@/lib/sms';
 import { DEFAULTS, type SettingKey } from '@/lib/settings';
-import { complaintRef, isValidPkMobile, nextStatus, normalisePhone, parseBookingRef, STATUS_LABEL, TERMINAL } from '@/lib/rules';
+import { complaintRef, isDateString, isValidPkMobile, nextStatus, normalisePhone, parseBookingRef, pktInstant, STATUS_LABEL, TERMINAL } from '@/lib/rules';
 import type { Result } from '../actions';
 
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: e instanceof Error ? e.message : 'Something went wrong.' });
@@ -154,8 +154,15 @@ export async function reviewProviderAction(id: string, decision: 'VERIFIED' | 'R
     const p = await db.provider.findUnique({ where: { id } });
     if (!p || p.verification !== 'UNDER_REVIEW') throw new Error('This application has already been reviewed.');
     if (decision === 'VERIFIED') {
-      const licensed = ['DOCTOR', 'NURSE', 'LHV'].includes(p.type);
-      if (licensed && (!p.registrationNo || !p.registrationValidUntil)) throw new Error('A registration number and validity date are required.');
+      const licensed = ['DOCTOR', 'NURSE', 'LHV', 'HOMEOPATH'].includes(p.type);
+      if (licensed && (!p.registrationNo || !p.registrationValidUntil)) throw new Error('A registration number and validity date are required. Add them with “Edit details”.');
+      if (p.type === 'DOCTOR') {
+        if (p.modes.length === 0) throw new Error('Choose at least one consultation type.');
+        const missing = p.modes.filter(m => !(m === 'CLINIC' ? p.feeClinic : m === 'HOME' ? p.feeHome : p.feeRemote));
+        if (missing.length) throw new Error('Set a fee for every consultation type before verifying.');
+        if (p.workDays.length === 0 || p.endHour <= p.startHour) throw new Error('Set working days and hours before verifying.');
+        if (p.modes.includes('HOME') && p.areas.length === 0) throw new Error('Choose the sectors this doctor visits for home visits.');
+      }
       if (p.registrationValidUntil && p.registrationValidUntil < new Date()) throw new Error('The registration has expired.');
       if (note.trim().length < 5) throw new Error('Record what you checked (for example the PM&DC lookup and documents seen).');
     }
@@ -258,6 +265,78 @@ export async function setRoleAction(form: FormData): Promise<Result> {
     await db.user.update({ where: { phone }, data: { role } });
     await audit(actor, 'Role changed', 'User', u.id, `${phone} → ${role}`);
     revalidatePath('/admin', 'layout');
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const int = (v: FormDataEntryValue | null) => (v === null || String(v).trim() === '' ? null : Math.round(Number(v)));
+
+/** Admin edits a provider's listing details (needed before verifying imported hospital doctors). */
+export async function updateProviderAction(id: string, form: FormData): Promise<Result> {
+  try {
+    const actor = await requireRole(['ADMIN']);
+    const p = await db.provider.findUnique({ where: { id } });
+    if (!p) throw new Error('Provider not found.');
+    const text = (k: string, max: number) => String(form.get(k) ?? '').trim().slice(0, max);
+    const phone = normalisePhone(text('phone', 20));
+    if (!isValidPkMobile(phone)) throw new Error('Enter a valid mobile number (03XXXXXXXXX).');
+    const name = text('name', 80);
+    if (name.length < 3) throw new Error('Enter the name.');
+    const modes = form.getAll('modes').map(String).filter((m): m is ConsultMode => ['CLINIC', 'HOME', 'REMOTE'].includes(m));
+    const areaCodes = form.getAll('areas').map(String);
+    const areas = (await db.area.findMany({ where: { code: { in: areaCodes } } })).map(a => a.code);
+    const workDays = [...new Set(form.getAll('workDays').map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+    const startHour = int(form.get('startHour')) ?? p.startHour;
+    const endHour = int(form.get('endHour')) ?? p.endHour;
+    if (startHour < 0 || endHour > 24 || endHour <= startHour) throw new Error('The end time must be after the start time.');
+    const slotMinutes = int(form.get('slotMinutes')) ?? p.slotMinutes;
+    if (![15, 20, 30, 45, 60].includes(slotMinutes)) throw new Error('Choose a valid appointment length.');
+    const fee = (k: string, mode: ConsultMode) => {
+      const v = int(form.get(k));
+      if (v !== null && (v < 0 || v > 100000)) throw new Error('Enter a fee between Rs 0 and Rs 100,000.');
+      return modes.includes(mode) ? v : null;
+    };
+    const regNo = text('registrationNo', 40) || null;
+    const regDate = text('registrationValidUntil', 10);
+    if (regDate && !isDateString(regDate)) throw new Error('Enter a valid registration date.');
+    const regUntil = regDate ? pktInstant(regDate, 23, 59) : null;
+    const regChanged = regNo !== p.registrationNo || (regUntil?.getTime() ?? null) !== (p.registrationValidUntil?.getTime() ?? null);
+
+    await db.provider.update({
+      where: { id },
+      data: {
+        name, phone,
+        specialty: text('specialty', 60) || null,
+        qualifications: text('qualifications', 200),
+        yearsExperience: Math.max(0, Math.min(70, int(form.get('yearsExperience')) ?? 0)),
+        bio: text('bio', 400) || null,
+        clinicAddress: text('clinicAddress', 160) || null,
+        registrationNo: regNo, registrationValidUntil: regUntil,
+        modes, areas, workDays, startHour, endHour, slotMinutes,
+        feeClinic: fee('feeClinic', 'CLINIC'), feeHome: fee('feeHome', 'HOME'), feeRemote: fee('feeRemote', 'REMOTE'),
+        timingsNote: text('timingsNote', 120) || null,
+        // A changed registration must be checked again before the listing stays public.
+        ...(regChanged && p.verification === 'VERIFIED' ? { verification: 'UNDER_REVIEW' as const, verifiedAt: null, verifiedBy: null } : {})
+      }
+    });
+    await audit(actor, 'Provider details updated', 'Provider', id, `${name}${regChanged ? ' (registration changed)' : ''}`);
+    revalidatePath('/admin', 'layout');
+    revalidatePath('/doctors');
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Switch a hospital's public partner listing on or off (after the agreement is signed). */
+export async function setHospitalPartnerAction(id: string, partner: boolean): Promise<Result> {
+  try {
+    const actor = await requireRole(['ADMIN']);
+    const h = await db.hospital.update({ where: { id }, data: { partner, partnerSince: partner ? new Date() : null } });
+    await audit(actor, partner ? 'Partner hospital listed' : 'Partner hospital hidden', 'Hospital', id, h.name);
+    revalidatePath('/', 'layout');
     return { ok: true };
   } catch (e) {
     return fail(e);

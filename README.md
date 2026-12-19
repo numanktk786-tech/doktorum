@@ -93,6 +93,23 @@ npm run build
 
 Any Node host that runs `npm run build && npm start` also works (Railway, Render, a VPS).
 
+## Partner hospitals
+
+Saeed International Hospital (G-8 and G-11 Markaz) is included as the first partner hospital: its profile, nine services and 26 doctors as published on [saeedhospital.com](https://saeedhospital.com). Load it once into any database:
+
+```bash
+npm run db:import:saeed     # safe to re-run; never overwrites your edits
+```
+
+Nothing becomes public by importing:
+
+1. **Doctors arrive “Under review”.** The hospital site does not publish PM&DC numbers, and only gives fees and timings for a few doctors. In **Admin → Provider verification**, open **Edit details** for each doctor. Add their registration number and expiry date, fee and working hours, check the registration on the PM&DC (or NCH) website, then **Verify**. Doctors can't be verified without these details.
+2. **The hospital page stays hidden** until you click **List as partner** in **Admin → Hospitals**, once the agreement is signed. That turns on `/hospitals/saeed-international-hospital`, the “Partner hospital” badge on doctor cards, the hospital filter on the doctors page, and the home page section.
+
+Physiotherapists, homeopaths and psychologists appear on the hospital page with a “Call to book” button. Only doctors can be booked online.
+
+To add another hospital, copy `prisma/partners/saeed.ts`, change the data, and add a matching `db:import:…` script.
+
 ## Connecting real services
 
 **SMS:** `lib/sms.ts` posts `{ to, from, text }` with a Bearer key. Adjust `sendHttp()` to match the contracted provider's API.

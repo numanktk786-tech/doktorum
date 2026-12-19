@@ -314,7 +314,7 @@ export async function complaintAction(form: FormData): Promise<Result<{ ref: str
 // ---------- provider applications ----------
 
 const ProviderInput = z.object({
-  type: z.enum(['DOCTOR', 'NURSE', 'LHV', 'PHYSIOTHERAPIST', 'LAB_TECHNICIAN', 'PHLEBOTOMIST', 'CAREGIVER']),
+  type: z.enum(['DOCTOR', 'NURSE', 'LHV', 'PHYSIOTHERAPIST', 'LAB_TECHNICIAN', 'PHLEBOTOMIST', 'CAREGIVER', 'HOMEOPATH', 'PSYCHOLOGIST']),
   name: z.string().trim().min(3, 'Enter your full name.').max(80),
   phone: z.string().transform(normalisePhone).refine(isValidPkMobile, 'Enter a mobile number like 03001234567.'),
   cnic: z.string().trim().regex(/^\d{5}-?\d{7}-?\d$/, 'Enter your CNIC as 12345-1234567-1.'),
@@ -336,7 +336,7 @@ export async function applyProviderAction(form: FormData): Promise<Result> {
       qualifications: form.get('qualifications') ?? '', specialty: form.get('specialty') || undefined, fee: form.get('fee') || 0,
       areas: form.getAll('areas').map(String), modes: form.getAll('modes').map(String), clinicAddress: form.get('clinicAddress') || undefined
     });
-    const licensed = ['DOCTOR', 'NURSE', 'LHV'].includes(input.type);
+    const licensed = ['DOCTOR', 'NURSE', 'LHV', 'HOMEOPATH'].includes(input.type);
     if (licensed && (!input.registrationNo || !input.registrationValidUntil)) throw new Error('Enter your registration number and its validity date.');
     if (input.registrationValidUntil && !isDateString(input.registrationValidUntil)) throw new Error('Enter a valid registration date.');
     const areas = (await db.area.findMany({ where: { code: { in: input.areas } } })).map(a => a.code);

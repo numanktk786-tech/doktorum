@@ -3,10 +3,17 @@ import type { ConsultMode, Provider } from '@prisma/client';
 import { db } from './db';
 import { addDays, pktDateOf, pktInstant, slotsForDate } from './rules';
 
-export const SPECIALTIES = ['General physician', 'Paediatrics', 'Gynaecology', 'Cardiology', 'Dermatology', 'Orthopaedics', 'ENT', 'Psychiatry', 'Physiotherapy'];
+export const SPECIALTIES = [
+  'General physician', 'Paediatrics', 'Gynaecology', 'Cardiology', 'Dermatology', 'Orthopaedics', 'ENT', 'Psychiatry',
+  'Gastroenterology', 'Urology', 'General surgery', 'Plastic surgery', 'Rheumatology', 'Diabetes and endocrinology', 'Dentistry',
+  'Physiotherapy', 'Clinical psychology', 'Homeopathy'
+];
+
+/** A hospital link is shown publicly only once the partnership is switched on. */
+const hospitalLink = { select: { name: true, slug: true, partner: true } } as const;
 
 /** Doctors visible to the public: verified with an unexpired registration. */
-export async function publicDoctors(f: { q?: string; specialty?: string; area?: string; mode?: ConsultMode } = {}) {
+export async function publicDoctors(f: { q?: string; specialty?: string; area?: string; mode?: ConsultMode; hospital?: string } = {}) {
   return db.provider.findMany({
     where: {
       type: 'DOCTOR',
@@ -15,8 +22,10 @@ export async function publicDoctors(f: { q?: string; specialty?: string; area?: 
       ...(f.q ? { name: { contains: f.q, mode: 'insensitive' as const } } : {}),
       ...(f.specialty ? { specialty: f.specialty } : {}),
       ...(f.area ? { areas: { has: f.area } } : {}),
-      ...(f.mode ? { modes: { has: f.mode } } : {})
+      ...(f.mode ? { modes: { has: f.mode } } : {}),
+      ...(f.hospital ? { hospital: { slug: f.hospital, partner: true } } : {})
     },
+    include: { hospital: hospitalLink },
     orderBy: { name: 'asc' }
   });
 }
@@ -40,8 +49,28 @@ export async function nextFreeSlots(doctors: Provider[], days: number) {
 }
 
 /** Public fields only; never send CNIC, phone or review notes to the browser. */
-export const publicDoctor = (d: Provider) => ({
+export const publicDoctor = (d: Provider & { hospital?: { name: string; slug: string; partner: boolean } | null }) => ({
+  hospital: d.hospital?.partner ? { name: d.hospital.name, slug: d.hospital.slug } : null,
   id: d.id, name: d.name, specialty: d.specialty, qualifications: d.qualifications, yearsExperience: d.yearsExperience,
   areas: d.areas, modes: d.modes, feeClinic: d.feeClinic, feeHome: d.feeHome, feeRemote: d.feeRemote, clinicAddress: d.clinicAddress
 });
 export type PublicDoctor = ReturnType<typeof publicDoctor>;
+
+/** A partner hospital's public page data, or null while the partnership is not switched on. */
+export async function partnerHospital(slug: string) {
+  const h = await db.hospital.findUnique({ where: { slug }, include: { services: { orderBy: { sortOrder: 'asc' } } } });
+  if (!h || !h.partner) return null;
+  const now = new Date();
+  const providers = await db.provider.findMany({
+    where: {
+      hospitalId: h.id,
+      verification: 'VERIFIED',
+      // Licensed professions need an unexpired registration; others are listed once verified.
+      OR: [{ type: { in: ['PHYSIOTHERAPIST', 'PSYCHOLOGIST'] } }, { registrationValidUntil: { gt: now } }]
+    },
+    orderBy: [{ specialty: 'asc' }, { name: 'asc' }]
+  });
+  return { ...h, providers };
+}
+
+export const partnerHospitals = () => db.hospital.findMany({ where: { partner: true }, select: { name: true, slug: true, tagline: true, branches: true }, orderBy: { name: 'asc' } });

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Noto_Nastaliq_Urdu, Plus_Jakarta_Sans } from 'next/font/google';
 import { getUser, STAFF_ROLES } from '@/lib/auth';
+import { partnerHospitals } from '@/lib/queries';
 import { getDict, getLang } from '@/lib/i18n';
 import { LangToggle, LogoutButton, MenuToggle } from '@/components/client';
 import './globals.css';
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#0f5257' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, t, lang] = await Promise.all([getUser(), getDict(), getLang()]);
+  const [user, t, lang, partners] = await Promise.all([getUser(), getDict(), getLang(), partnerHospitals()]);
   const nav: [string, string][] = [['/doctors', t.doctors], ['/services', t.nursing], ['/labs', t.labs], ['/bookings', t.bookings], ['/join', t.join], ['/help', t.help]];
   if (user) nav.push(['/account', t.account]);
   if (user && STAFF_ROLES.includes(user.role)) nav.push(['/admin', t.admin]);
@@ -58,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <div>
                 <h3>Partners</h3>
                 <Link href="/join">Join as a provider</Link>
+                {partners.map(h => <Link key={h.slug} href={`/hospitals/${h.slug}`}>{h.name}</Link>)}
               </div>
               <div>
                 <h3>Help</h3>

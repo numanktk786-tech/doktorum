@@ -3,19 +3,21 @@ import { db } from '@/lib/db';
 import { getDict } from '@/lib/i18n';
 import { bookableKinds, getSettings } from '@/lib/settings';
 import { rs } from '@/lib/rules';
+import { partnerHospitals } from '@/lib/queries';
 import { HeroArt } from '@/components/HeroArt';
 import { Icon } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Home() {
-  const [t, areas, open, cfg, minNursing, minDoctor] = await Promise.all([
+  const [t, areas, open, cfg, minNursing, minDoctor, partners] = await Promise.all([
     getDict(),
     db.area.findMany({ where: { active: true }, orderBy: { code: 'asc' } }),
     bookableKinds(),
     getSettings(),
     db.catalogItem.aggregate({ where: { kind: 'NURSING', active: true }, _min: { price: true } }),
-    db.provider.aggregate({ where: { type: 'DOCTOR', verification: 'VERIFIED' }, _min: { feeRemote: true, feeClinic: true } })
+    db.provider.aggregate({ where: { type: 'DOCTOR', verification: 'VERIFIED' }, _min: { feeRemote: true, feeClinic: true } }),
+    partnerHospitals()
   ]);
   const docFrom = [minDoctor._min.feeRemote, minDoctor._min.feeClinic].filter((v): v is number => !!v);
   const services = [
@@ -74,6 +76,24 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      {partners.length > 0 && (
+        <section className="band pale">
+          <div className="wrap">
+            <h2>Partner hospitals</h2>
+            <div className="cards">
+              {partners.map(h => (
+                <Link key={h.slug} href={`/hospitals/${h.slug}`} className="card" style={{ textDecoration: 'none', color: 'inherit' }}>
+                  <span className="badge ok">Partner hospital</span>
+                  <h3 style={{ marginTop: 10 }}>{h.name}</h3>
+                  {h.tagline && <p className="meta">{h.tagline}</p>}
+                  <p className="meta">{h.branches.map(b => b.split(':')[0]).join(' · ')}</p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="band deepband">
         <div className="wrap">
