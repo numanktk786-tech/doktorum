@@ -80,3 +80,10 @@ test('days off remove every slot on that date only', async () => {
   assert.equal(isValidSlot(s, pktInstant('2030-03-05', 17), now), false);
   assert.equal(isValidSlot(s, pktInstant('2030-03-06', 17), now), true);
 });
+
+test('WhatsApp links use the international number and encode the message', async () => {
+  const { waLink, fmtPhone } = await import('../lib/rules');
+  assert.equal(waLink('03001234567'), 'https://wa.me/923001234567');
+  assert.equal(waLink('03001234567', 'Booking DK-000001 & time'), 'https://wa.me/923001234567?text=Booking%20DK-000001%20%26%20time');
+  assert.equal(fmtPhone('03001234567'), '0300 1234567');
+});

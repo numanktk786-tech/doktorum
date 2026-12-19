@@ -3,7 +3,8 @@ import { db } from '@/lib/db';
 import { complaintAction } from '@/app/actions';
 import { ActionForm } from '@/components/client';
 import { PageHead, StatusBadge } from '@/components/ui';
-import { complaintRef } from '@/lib/rules';
+import { complaintRef, fmtPhone, waLink } from '@/lib/rules';
+import { getContact } from '@/lib/contact';
 
 export const metadata = { title: 'Help and complaints' };
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,7 @@ const FAQ: [string, string][] = [
 ];
 
 export default async function Help() {
-  const user = await getUser();
+  const [user, contact] = await Promise.all([getUser(), getContact()]);
   const mine = user ? await db.complaint.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } }) : [];
   return (
     <>
@@ -34,6 +35,16 @@ export default async function Help() {
             ))}
           </div>
           <div>
+            {(contact.whatsapp || contact.helpline) && (
+              <div className="card" style={{ marginBottom: 16 }}>
+                <h3>Talk to us</h3>
+                <p className="meta">For quick questions about a booking, message or call our team.</p>
+                <div className="actions">
+                  {contact.whatsapp && <a className="btn small" style={{ background: '#1f8f4e' }} href={waLink(contact.whatsapp, 'Assalam o Alaikum, I need help with DOKTORUM.')} target="_blank" rel="noreferrer">WhatsApp {fmtPhone(contact.whatsapp)}</a>}
+                  {contact.helpline && <a className="btn small ghost" href={`tel:${contact.helpline}`}>Call {fmtPhone(contact.helpline)}</a>}
+                </div>
+              </div>
+            )}
             <ActionForm action={complaintAction} className="card" done="Thank you. Your reference is {ref}.">
               <h3>Raise a complaint or request</h3>
               <div className="field"><label htmlFor="type">Type</label>

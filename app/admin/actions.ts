@@ -374,3 +374,24 @@ export async function sendTestSmsAction(): Promise<Result> {
     return fail(e);
   }
 }
+
+/** Public WhatsApp and helpline numbers shown across the site. Empty clears a number. */
+export async function saveContactAction(form: FormData): Promise<Result> {
+  try {
+    const actor = await requireRole(['ADMIN']);
+    const changes: string[] = [];
+    for (const key of ['whatsapp', 'helpline'] as const) {
+      const raw = String(form.get(key) ?? '').trim();
+      const value = raw ? normalisePhone(raw) : '';
+      if (value && !isValidPkMobile(value)) throw new Error(`Enter the ${key === 'whatsapp' ? 'WhatsApp' : 'helpline'} number as a mobile number, e.g. 03001234567.`);
+      if (value) await db.textSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+      else await db.textSetting.deleteMany({ where: { key } });
+      changes.push(`${key}: ${value || 'cleared'}`);
+    }
+    await audit(actor, 'Contact numbers updated', 'Setting', null, changes.join(', '));
+    revalidatePath('/', 'layout');
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}

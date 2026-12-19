@@ -116,6 +116,18 @@ Verified physiotherapists, homeopaths and psychologists appear on the hospital p
 
 To add another hospital, copy `prisma/partners/saeed.ts`, change the data, and add a matching `db:import:…` script.
 
+## WhatsApp and booking confirmations
+
+Set the numbers in **Admin → Services and settings → Contact numbers**. They are stored in the database, so changing them needs no redeploy.
+
+- **WhatsApp number**: shows as a green "Chat on WhatsApp" button on public pages, in the footer, on Help, and as "WhatsApp us" on each booking page. The booking confirmation SMS ends with "Questions? WhatsApp 03…".
+- **Helpline number**: shown as a Call link next to WhatsApp.
+- **WhatsApp patient** (Admin → Bookings and Admin → Lab): opens WhatsApp on the staff member's phone or WhatsApp Web, with a confirmation message already written (booking number, service, time, address, total). Staff press Send.
+
+These are click-to-chat links (`wa.me`) and need no API keys. Sending WhatsApp messages automatically, without a person pressing Send, needs the WhatsApp Business API (for example through Twilio) with templates approved by Meta.
+
+Staff will find a plain-language guide at **Admin → How to use**.
+
 ## Connecting real services
 
 **SMS with Twilio:** set `SMS_PROVIDER="twilio"` and the three `TWILIO_` variables in Vercel, redeploy, then use **Admin → Services and settings → Send me a test SMS**. If sending fails, patients see "We could not send the code", and the exact Twilio error goes to the logs and the admin test button. Twilio needs Pakistan enabled under *Messaging → Settings → Geo permissions*. A trial account only sends to numbers you have verified in Twilio.

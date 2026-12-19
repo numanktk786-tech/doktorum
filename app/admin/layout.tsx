@@ -12,6 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (user.role !== 'FINANCE') links.push(['/admin/bookings', 'Bookings and dispatch'], ['/admin/lab', 'Lab samples'], ['/admin/complaints', 'Complaints']);
   if (user.role !== 'DISPATCHER') links.push(['/admin/payments', 'Payments']);
   if (user.role === 'ADMIN') links.push(['/admin/providers', 'Provider verification'], ['/admin/hospitals', 'Hospitals'], ['/admin/settings', 'Services and settings'], ['/admin/audit', 'Audit log']);
+  links.push(['/admin/guide', 'How to use']);
   return (
     <>
       <PageHead title="Operations" lead={`Signed in as ${user.name || user.phone} · ${user.role.toLowerCase()}`} />

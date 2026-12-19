@@ -357,3 +357,9 @@ model HospitalService {
 
   @@index([hospitalId])
 }
+
+/// Text settings an admin can change, such as the public WhatsApp and helpline numbers.
+model TextSetting {
+  key   String @id
+  value String
+}

@@ -193,3 +193,12 @@ export function cancellationFee(total: number, startsAt: Date, now: Date, p: Can
 
 /** Refund owed after cancellation: only money already received is refunded. */
 export const refundAfterCancel = (total: number, fee: number, paid: boolean) => (paid ? Math.max(0, total - fee) : 0);
+
+// ---------- WhatsApp ----------
+
+/** Click-to-chat link for a Pakistani mobile (03XXXXXXXXX), optionally with a pre-filled message. */
+export const waLink = (pkMobile: string, text?: string) =>
+  `https://wa.me/92${pkMobile.replace(/^0/, '')}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+
+/** 03001234567 → 0300 1234567 */
+export const fmtPhone = (pk: string) => (/^03\d{9}$/.test(pk) ? `${pk.slice(0, 4)} ${pk.slice(4)}` : pk);

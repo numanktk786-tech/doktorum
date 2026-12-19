@@ -4,6 +4,9 @@ import { Noto_Nastaliq_Urdu, Plus_Jakarta_Sans } from 'next/font/google';
 import { getUser, STAFF_ROLES } from '@/lib/auth';
 import { partnerHospitals } from '@/lib/queries';
 import { myProvider } from '@/lib/provider';
+import { getContact } from '@/lib/contact';
+import { fmtPhone, waLink } from '@/lib/rules';
+import { WhatsAppButton } from '@/components/WhatsAppButton';
 import { getDict, getLang } from '@/lib/i18n';
 import { LangToggle, LogoutButton, MenuToggle } from '@/components/client';
 import './globals.css';
@@ -18,7 +21,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#0f5257' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, t, lang, partners] = await Promise.all([getUser(), getDict(), getLang(), partnerHospitals()]);
+  const [user, t, lang, partners, contact] = await Promise.all([getUser(), getDict(), getLang(), partnerHospitals(), getContact()]);
   const linked = user ? (await myProvider(user)).state === 'ok' : false;
   const nav: [string, string][] = [['/doctors', t.doctors], ['/services', t.nursing], ['/labs', t.labs], ['/bookings', t.bookings], ['/join', t.join], ['/help', t.help]];
   if (linked) nav.push(['/provider', t.appointments]);
@@ -66,6 +69,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
               <div>
                 <h3>Help</h3>
+                {contact.whatsapp && <a href={waLink(contact.whatsapp)} target="_blank" rel="noreferrer">WhatsApp {fmtPhone(contact.whatsapp)}</a>}
+                {contact.helpline && <a href={`tel:${contact.helpline}`}>Call {fmtPhone(contact.helpline)}</a>}
                 <Link href="/help">Support and complaints</Link>
                 <Link href="/privacy">Privacy and consent</Link>
               </div>
@@ -73,6 +78,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <small>© {new Date().getFullYear()} DOKTORUM. Not an emergency service.</small>
           </div>
         </footer>
+        {contact.whatsapp && <WhatsAppButton href={waLink(contact.whatsapp, lang === 'ur' ? 'السلام علیکم، مجھے DOKTORUM کے بارے میں مدد چاہیے۔' : 'Assalam o Alaikum, I need help with DOKTORUM.')} label={t.whatsapp} />}
       </body>
     </html>
   );

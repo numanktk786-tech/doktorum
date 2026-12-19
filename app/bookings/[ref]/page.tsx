@@ -5,8 +5,9 @@ import { requireUser, STAFF_ROLES } from '@/lib/auth';
 import { getSettings } from '@/lib/settings';
 import {
   bookingRef, canPatientChange, cancellationFee, flowFor, fmtDate, fmtDateTime, fmtTime, fmtWindow, MODE_LABEL, parseBookingRef, PAY_LABEL, PAY_NOTE,
-  pktDateOf, rs, STATUS_LABEL
+  pktDateOf, rs, STATUS_LABEL, fmtPhone, waLink
 } from '@/lib/rules';
+import { getContact } from '@/lib/contact';
 import { PageHead, StatusBadge, Track } from '@/components/ui';
 import { CancelControl, FeedbackControl, RescheduleControl } from './Controls';
 
@@ -25,6 +26,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const ref = bookingRef(b.number);
   const cfg = await getSettings();
   const fee = cancellationFee(b.total, b.startsAt, new Date(), { freeHours: cfg.cancelFreeHours, latePercent: cfg.cancelLatePercent });
+  const contact = await getContact();
   const title = b.kind === 'DOCTOR' ? `${b.mode ? MODE_LABEL[b.mode] : 'Consultation'} with ${b.provider?.name}` : b.kind === 'LAB' ? 'Home sample collection' : b.lines[0]?.label ?? 'Home nursing';
   return (
     <>
@@ -72,6 +74,16 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             </tbody></table>
             <p className="meta">Payment: {PAY_LABEL[b.payMethod]} · <StatusBadge status={b.payStatus} /></p>
             {b.payStatus === 'PENDING' && b.status !== 'CANCELLED' && <p className="meta">{PAY_NOTE[b.payMethod]}</p>}
+            {(contact.whatsapp || contact.helpline) && b.status !== 'CANCELLED' && (
+              <div className="notice" style={{ marginTop: 12 }}>
+                <b>Questions about this booking?</b>
+                <div className="actions" style={{ marginTop: 8 }}>
+                  {contact.whatsapp && <a className="btn small wa" style={{ background: '#1f8f4e' }} target="_blank" rel="noreferrer"
+                    href={waLink(contact.whatsapp, `Assalam o Alaikum. I have a question about my DOKTORUM booking ${ref} on ${fmtDate(b.startsAt)} at ${fmtTime(b.startsAt)}.`)}>WhatsApp us</a>}
+                  {contact.helpline && <a className="btn small ghost" href={`tel:${contact.helpline}`}>Call {fmtPhone(contact.helpline)}</a>}
+                </div>
+              </div>
+            )}
             <div className="actions"><Link className="btn ghost small" href="/bookings">All bookings</Link><Link className="btn ghost small" href="/help">Report a problem</Link></div>
           </aside>
         </div>

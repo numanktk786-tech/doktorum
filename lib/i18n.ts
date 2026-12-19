@@ -5,7 +5,7 @@ export type Lang = 'en' | 'ur';
 
 const en = {
   home: 'Home', doctors: 'Doctors', nursing: 'Home nursing', labs: 'Lab tests', bookings: 'My bookings', join: 'For providers', help: 'Help',
-  login: 'Log in', logout: 'Log out', account: 'Account', admin: 'Admin', switchLang: 'اردو', appointments: 'My appointments',
+  login: 'Log in', logout: 'Log out', account: 'Account', admin: 'Admin', switchLang: 'اردو', appointments: 'My appointments', whatsapp: 'Chat on WhatsApp',
   heroTitle: 'Doctors, nursing and lab tests at your door in Islamabad',
   heroLead: 'Book a verified doctor at the clinic, at home or by phone. Arrange a nurse or a home blood test. You see the full fee before you confirm.',
   bookNow: 'Book now', findDoctor: 'Find a doctor',
@@ -17,7 +17,7 @@ type Dict = typeof en;
 
 const ur: Dict = {
   home: 'ہوم', doctors: 'ڈاکٹر', nursing: 'گھر پر نرسنگ', labs: 'لیب ٹیسٹ', bookings: 'میری بکنگز', join: 'فراہم کنندگان', help: 'مدد',
-  login: 'لاگ اِن', logout: 'لاگ آؤٹ', account: 'اکاؤنٹ', admin: 'ایڈمن', switchLang: 'English', appointments: 'میری اپائنٹمنٹس',
+  login: 'لاگ اِن', logout: 'لاگ آؤٹ', account: 'اکاؤنٹ', admin: 'ایڈمن', switchLang: 'English', appointments: 'میری اپائنٹمنٹس', whatsapp: 'واٹس ایپ پر بات کریں',
   heroTitle: 'اسلام آباد میں ڈاکٹر، نرسنگ اور لیب ٹیسٹ آپ کی دہلیز پر',
   heroLead: 'تصدیق شدہ ڈاکٹر سے کلینک، گھر یا فون پر مشورہ بک کریں۔ نرس یا گھر پر خون کا ٹیسٹ منگوائیں۔ تصدیق سے پہلے مکمل فیس دیکھیں۔',
   bookNow: 'ابھی بک کریں', findDoctor: 'ڈاکٹر تلاش کریں',

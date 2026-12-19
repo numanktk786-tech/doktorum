@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
-import { saveCatalogItemAction, saveSettingsAction, sendTestSmsAction, setRoleAction, toggleServiceAction } from '../actions';
+import { saveCatalogItemAction, saveContactAction, saveSettingsAction, sendTestSmsAction, setRoleAction, toggleServiceAction } from '../actions';
+import { getContact } from '@/lib/contact';
 import { ActionButton, ActionForm } from '@/components/client';
 import { bookableKinds, getSettings } from '@/lib/settings';
 import { pageRole } from '../guard';
@@ -8,9 +9,10 @@ const LABELS = { homeSurcharge: 'Home-visit travel surcharge (Rs)', collectionFe
 
 export default async function AdminSettings() {
   await pageRole(['ADMIN'], '/admin/settings');
-  const [open, cfg, items, staff] = await Promise.all([
+  const [open, cfg, items, staff, contact] = await Promise.all([
     bookableKinds(), getSettings(), db.catalogItem.findMany({ orderBy: [{ kind: 'asc' }, { sortOrder: 'asc' }] }),
-    db.user.findMany({ where: { role: { not: 'PATIENT' } }, orderBy: { role: 'asc' } })
+    db.user.findMany({ where: { role: { not: 'PATIENT' } }, orderBy: { role: 'asc' } }),
+    getContact()
   ]);
   return (
     <div style={{ display: 'grid', gap: 32 }}>
@@ -23,6 +25,15 @@ export default async function AdminSettings() {
             <ActionButton className="small ghost" run={toggleServiceAction.bind(null, k, !open[k])} confirm={<>{open[k] ? 'Stop new bookings for' : 'Open bookings for'} {l.toLowerCase()}?</>}>{open[k] ? 'Pause' : 'Make bookable'}</ActionButton>
           </div>
         ))}
+      </section>
+      <section>
+        <h2>Contact numbers</h2>
+        <p className="meta">Shown to patients on every page, on booking confirmations and in confirmation texts. Use a number that is on WhatsApp (WhatsApp Business works well) and that someone answers during working hours.</p>
+        <ActionForm action={saveContactAction} className="grid2" reset={false} done="Saved. The website now shows these numbers.">
+          <div className="field"><label htmlFor="whatsapp">WhatsApp number</label><input id="whatsapp" name="whatsapp" inputMode="tel" placeholder="03XXXXXXXXX" defaultValue={contact.whatsapp} /></div>
+          <div className="field"><label htmlFor="helpline">Helpline for calls (optional)</label><input id="helpline" name="helpline" inputMode="tel" placeholder="03XXXXXXXXX" defaultValue={contact.helpline} /></div>
+          <div><button type="submit">Save numbers</button></div>
+        </ActionForm>
       </section>
       <section>
         <h2>Text messages</h2>

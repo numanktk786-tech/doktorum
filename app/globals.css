@@ -181,3 +181,10 @@ form.inline input,form.inline select{width:auto;min-width:140px;flex:1}
 .admin-nav a[aria-current=page]{background:var(--deep);color:#fff;border-color:var(--deep)}
 .btn.small{min-height:36px;padding:6px 14px;font-size:14px}
 .logout{display:inline}
+
+/* WhatsApp */
+.wa-float{position:fixed;inset-inline-end:18px;bottom:18px;z-index:30;display:inline-flex;align-items:center;gap:8px;background:#1f8f4e;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:10px 16px 10px 12px;box-shadow:0 6px 18px rgba(0,0,0,.2);min-height:48px}
+.wa-float:hover{background:#18763f}
+@media(max-width:600px){.wa-float span{display:none}.wa-float{padding:11px}}
+.wa{display:inline-flex;align-items:center;gap:6px}
+footer .contact a{display:block}

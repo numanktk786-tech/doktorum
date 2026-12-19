@@ -9,6 +9,7 @@ import { getUser, logout, requestOtp, verifyOtp } from '@/lib/auth';
 import { audit } from '@/lib/audit';
 import { sendSms } from '@/lib/sms';
 import { bookableKinds, getSettings } from '@/lib/settings';
+import { getContact } from '@/lib/contact';
 import {
   addDays, bookingRef, canPatientChange, cancellationFee, complaintRef, doctorLines, fmtDate, fmtTime, isDateString, isValidPkMobile,
   isValidSlot, labLines, normalisePhone, parseBookingRef, pktDateOf, pktInstant, refundAfterCancel, sum, WINDOWS, type Line
@@ -161,7 +162,8 @@ export async function createBookingAction(raw: BookingInput): Promise<Result<{ r
 
     const ref = bookingRef(booking.number);
     await audit(user, 'Booking created', 'Booking', ref, `${input.kind}, Rs ${booking.total}`);
-    await notify(user.phone, `DOKTORUM: booking ${ref} confirmed for ${fmtDate(startsAt)}, ${fmtTime(startsAt)}. Total Rs ${booking.total}.`);
+    const { whatsapp } = await getContact();
+    await notify(user.phone, `DOKTORUM: booking ${ref} confirmed for ${fmtDate(startsAt)}, ${fmtTime(startsAt)}. Total Rs ${booking.total}.${whatsapp ? ` Questions? WhatsApp ${whatsapp}` : ''}`);
     revalidatePath('/bookings');
     return { ok: true, ref };
   } catch (e) {
