@@ -67,6 +67,7 @@ npm run build
 | `AUTH_SECRET` | Long random string for hashing login codes and sessions: `openssl rand -hex 32`. |
 | `ADMIN_PHONES` | Comma-separated numbers that become Admin when they log in. Admins can then give other staff roles in Settings. |
 | `ADMIN_EMAILS` | Comma-separated emails that become Admin when they log in by email. |
+| `ADMIN_LOGIN_KEY` | Optional, 16+ characters. Lets a number in `ADMIN_PHONES` or an email in `ADMIN_EMAILS` log in with this key instead of the code ("Admin? Use your admin key" on the login page). Useful before SMS or email is connected. Wrong keys count as wrong codes. Remove it once codes arrive. |
 | `EMAIL_USER`, `EMAIL_APP_PASSWORD` | Gmail address and Google app password for email login codes. Optional: `EMAIL_FROM_NAME` (default DOKTORUM), `EMAIL_SMTP_HOST` / `EMAIL_SMTP_PORT` for another mail server. |
 | `SMS_PROVIDER` | `console` (log codes), `twilio`, or `http` (a generic gateway). |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Twilio keys, from the Twilio Console. `TWILIO_FROM` is your Twilio number, an approved sender ID, or a Messaging Service SID (`MG…`). |

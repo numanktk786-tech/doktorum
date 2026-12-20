@@ -52,7 +52,8 @@ export async function requestCodeAction(kind: 'phone' | 'email', raw: string): P
 export async function verifyCodeAction(kind: 'phone' | 'email', raw: string, code: string, name: string, rawContact = ''): Promise<Result> {
   try {
     const to = loginTarget(kind, raw);
-    if (!/^\d{6}$/.test(code)) throw new Error('Enter the 6-digit code.');
+    if (!/^\d{6}$/.test(code) && code.length < 16) throw new Error('Enter the 6-digit code.');
+    if (code.length > 200) throw new Error('Enter the 6-digit code.');
     let contact = '';
     if (kind === 'email' && rawContact.trim()) {
       contact = normalisePhone(rawContact);

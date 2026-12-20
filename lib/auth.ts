@@ -62,15 +62,23 @@ export async function verifyOtp(to: LoginTarget, code: string, name: string, con
     orderBy: { createdAt: 'desc' }
   });
   if (!otp || otp.attempts >= OTP_MAX_ATTEMPTS) throw new Error('That code has expired. Request a new one.');
-  const a = Buffer.from(otp.codeHash, 'hex');
-  const b = Buffer.from(hash(`${target}:${code}`), 'hex');
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+  // Admin rights come only from a verified login: ADMIN_PHONES for mobile, ADMIN_EMAILS for email.
+  const isAdmin = to.kind === 'phone' ? listEnv('ADMIN_PHONES').includes(target) : listEnv('ADMIN_EMAILS', true).includes(target);
+  const same = (x: string, y: string) => {
+    const a = Buffer.from(x, 'hex'), b = Buffer.from(y, 'hex');
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
+  const codeOk = /^\d{6}$/.test(code) && same(otp.codeHash, hash(`${target}:${code}`));
+  // Break-glass: before SMS or email is connected, an admin listed above may enter ADMIN_LOGIN_KEY
+  // instead of the code. Off unless the key is set, and only 16+ characters. Wrong keys use up the
+  // same limited attempts as wrong codes.
+  const key = process.env.ADMIN_LOGIN_KEY || '';
+  const keyOk = !codeOk && isAdmin && key.length >= 16 && same(hash(key), hash(code));
+  if (!codeOk && !keyOk) {
     await db.otpCode.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
     throw new Error('That code is not correct.');
   }
 
-  // Admin rights come only from a verified login: ADMIN_PHONES for mobile, ADMIN_EMAILS for email.
-  const isAdmin = to.kind === 'phone' ? listEnv('ADMIN_PHONES').includes(target) : listEnv('ADMIN_EMAILS', true).includes(target);
   const where = to.kind === 'phone' ? { phone: target } : { email: target };
   const existing = await db.user.findUnique({ where });
   if (!existing && to.kind === 'email' && !contactPhone) {

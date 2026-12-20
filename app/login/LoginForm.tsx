@@ -14,6 +14,7 @@ export function LoginForm({ next }: { next: string }) {
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [sent, setSent] = useState(false);
+  const [useKey, setUseKey] = useState(false);
   const [devCode, setDevCode] = useState<string | undefined>();
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
@@ -70,10 +71,19 @@ export function LoginForm({ next }: { next: string }) {
             <button type="button" className="link" onClick={() => { setSent(false); setCode(''); setDevCode(undefined); }}>{kind === 'email' ? 'Change email' : 'Change number'}</button>
           </p>
           {devCode && <p className="notice">Development mode: your code is <b>{devCode}</b>.</p>}
-          <div className="field">
-            <label htmlFor="code">6-digit code</label>
-            <input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={e => setCode(e.target.value)} />
-          </div>
+          {useKey ? (
+            <div className="field">
+              <label htmlFor="code">Admin key</label>
+              <input id="code" key="key" type="password" autoComplete="current-password" required value={code} onChange={e => setCode(e.target.value)} />
+              <p className="meta">The ADMIN_LOGIN_KEY saved in Vercel. Works only for admin numbers and emails. <button type="button" className="link" onClick={() => { setUseKey(false); setCode(''); }}>Use the code instead</button></p>
+            </div>
+          ) : (
+            <div className="field">
+              <label htmlFor="code">6-digit code</label>
+              <input id="code" key="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={e => setCode(e.target.value)} />
+              <p className="meta"><button type="button" className="link" onClick={() => { setUseKey(true); setCode(''); }}>Admin? Use your admin key</button></p>
+            </div>
+          )}
           <div className="field">
             <label htmlFor="name">Your name</label>
             <input id="name" autoComplete="name" maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="As it should appear on bookings" />
