@@ -6,6 +6,7 @@ import type { Role } from '@prisma/client';
 import { db } from './db';
 import { sendSms } from './sms';
 import { sendEmail } from './email';
+import { adminList } from './admins';
 
 const COOKIE = 'dk_session';
 const SESSION_DAYS = 30;
@@ -25,8 +26,6 @@ export const loginId = (u: { phone: string | null; email?: string | null }) => u
 /** The number to text booking updates to: the verified mobile, else the one an email user gave. */
 export const reachPhone = (u: { phone: string | null; contactPhone?: string | null }) => u.phone || u.contactPhone || '';
 
-const listEnv = (name: string, lower = false) =>
-  (process.env[name] || '').split(',').map(s => (lower ? s.trim().toLowerCase() : s.trim())).filter(Boolean);
 const toUser = (u: CurrentUser): CurrentUser => ({ id: u.id, phone: u.phone, email: u.email, contactPhone: u.contactPhone, name: u.name, role: u.role });
 
 function secret() {
@@ -63,7 +62,7 @@ export async function verifyOtp(to: LoginTarget, code: string, name: string, con
   });
   if (!otp || otp.attempts >= OTP_MAX_ATTEMPTS) throw new Error('That code has expired. Request a new one.');
   // Admin rights come only from a verified login: ADMIN_PHONES for mobile, ADMIN_EMAILS for email.
-  const isAdmin = to.kind === 'phone' ? listEnv('ADMIN_PHONES').includes(target) : listEnv('ADMIN_EMAILS', true).includes(target);
+  const isAdmin = to.kind === 'phone' ? adminList('ADMIN_PHONES').includes(target) : adminList('ADMIN_EMAILS').includes(target);
   const same = (x: string, y: string) => {
     const a = Buffer.from(x, 'hex'), b = Buffer.from(y, 'hex');
     return a.length === b.length && timingSafeEqual(a, b);
