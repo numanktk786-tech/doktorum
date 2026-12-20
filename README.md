@@ -106,6 +106,8 @@ For privacy, a number shared by more than one profile sees no appointments. The 
 
 Saeed International Hospital (G-8 and G-11 Markaz) is included as the first partner hospital: its profile, nine services and 26 doctors as published on [saeedhospital.com](https://saeedhospital.com).
 
+**Automatic first-time setup:** on a brand-new database, the Vercel build (`prisma/bootstrap.ts`) adds the pilot sectors and imports Saeed International Hospital as a partner, with every doctor under review. It runs once only (a marker row records it), so later deploys never change your data. It never verifies a doctor or switches bookings on.
+
 **Loading it on a new site:** log in with a number from `ADMIN_PHONES`, open **Admin → Hospitals**, and use the **Set up** card: **Add pilot sectors**, then **Import Saeed International Hospital**. No database password or terminal is needed. Both steps are safe to repeat. From a terminal you can do the same with `npm run db:seed` and `npm run db:import:saeed`.
 
 Nothing becomes public by importing:

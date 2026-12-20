@@ -13,7 +13,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:import:saeed": "tsx prisma/partners/saeed.ts",
     "test": "tsx --conditions=react-server --test tests/*.test.ts",
-    "vercel-build": "prisma generate && prisma migrate deploy && next build"
+    "vercel-build": "prisma generate && prisma migrate deploy && tsx prisma/bootstrap.ts && next build"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
