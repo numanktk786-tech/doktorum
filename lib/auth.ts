@@ -71,11 +71,17 @@ export async function verifyOtp(to: LoginTarget, code: string, name: string, con
   // Break-glass: before SMS or email is connected, an admin listed above may enter ADMIN_LOGIN_KEY
   // instead of the code. Off unless the key is set, and only 16+ characters. Wrong keys use up the
   // same limited attempts as wrong codes.
-  const key = process.env.ADMIN_LOGIN_KEY || '';
-  const keyOk = !codeOk && isAdmin && key.length >= 16 && same(hash(key), hash(code));
+  const clean = (v: string) => v.trim().replace(/^["'`]+|["'`]+$/g, '').trim();
+  const key = clean(process.env.ADMIN_LOGIN_KEY || '');
+  const typedKey = clean(code);
+  const keyOn = key.length >= 16;
+  const keyOk = !codeOk && isAdmin && keyOn && same(hash(key), hash(typedKey));
   if (!codeOk && !keyOk) {
     await db.otpCode.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
-    throw new Error('That code is not correct.');
+    if (/^\d{6}$/.test(code)) throw new Error('That code is not correct.');
+    // Someone tried an admin key. Say which part is wrong so the site owner can fix it in Vercel.
+    if (!keyOn) throw new Error('Admin key login is not switched on yet. In Vercel, add ADMIN_LOGIN_KEY (16 or more characters) to the doktorum project, then Redeploy and try again.');
+    throw new Error(`Admin key not accepted. Check that ${to.kind === 'phone' ? 'this number is in ADMIN_PHONES' : 'this email is in ADMIN_EMAILS'} in Vercel and that the key matches ADMIN_LOGIN_KEY exactly (capital letters count). After changing either, Redeploy.`);
   }
 
   const where = to.kind === 'phone' ? { phone: target } : { email: target };

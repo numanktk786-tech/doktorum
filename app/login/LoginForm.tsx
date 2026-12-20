@@ -15,6 +15,7 @@ export function LoginForm({ next }: { next: string }) {
   const [contact, setContact] = useState('');
   const [sent, setSent] = useState(false);
   const [useKey, setUseKey] = useState(false);
+  const [showKey, setShowKey] = useState(false);
   const [devCode, setDevCode] = useState<string | undefined>();
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
@@ -74,7 +75,10 @@ export function LoginForm({ next }: { next: string }) {
           {useKey ? (
             <div className="field">
               <label htmlFor="code">Admin key</label>
-              <input id="code" key="key" type="password" autoComplete="current-password" required value={code} onChange={e => setCode(e.target.value)} />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input id="code" key="key" type={showKey ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} required value={code} onChange={e => setCode(e.target.value)} />
+                <button type="button" className="small ghost" style={{ flex: 'none' }} onClick={() => setShowKey(v => !v)}>{showKey ? 'Hide' : 'Show'}</button>
+              </div>
               <p className="meta">The ADMIN_LOGIN_KEY saved in Vercel. Works only for admin numbers and emails. <button type="button" className="link" onClick={() => { setUseKey(false); setCode(''); }}>Use the code instead</button></p>
             </div>
           ) : (
